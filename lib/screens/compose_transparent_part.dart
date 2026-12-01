@@ -335,8 +335,12 @@ mixin TransparentPart on State<ComposeScreen> {
                             value: bgBlurSigma.clamp(0, 100),
                             min: 0,
                             max: 100,
-                            onChanged: (v) =>
-                                setState(() => bgBlurSigma = v),
+                            onChangeStart: (_) => gBlurDragging = true,
+                    onChanged: (v) => setState(() => bgBlurSigma = v),
+                    onChangeEnd: (v) {
+                      gBlurDragging = false;
+                      setState(() => bgBlurSigma = v);
+                    },
                           ),
                         ),
                       ),

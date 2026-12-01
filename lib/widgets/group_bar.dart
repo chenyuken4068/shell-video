@@ -32,6 +32,8 @@ class GroupBar extends StatefulWidget {
 }
 
 class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin {
+  int _pressedIdx = -1; // 按下的 chip
+  bool _pressedAdd = false; // ＋ 按钮按下
   static const _h = 64.0; // 底栏高度
   static const _gap = 20.0; // 卡片与底栏顶的间距
   static const _side = 20.0; // 左右边距
@@ -149,15 +151,38 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
                             height: _h - 12,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: dark
-                                    ? Colors.white.withValues(alpha: .20)
-                                    : Colors.black.withValues(alpha: .10),
+                                // 白色胶囊（与主界面底栏一致）
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: dark
+                                      ? const [
+                                          Color(0x40FFFFFF),
+                                          Color(0x1FFFFFFF),
+                                        ]
+                                      : const [
+                                          Color(0xF2FFFFFF),
+                                          Color(0xD9FFFFFF),
+                                        ],
+                                ),
                                 borderRadius: BorderRadius.circular(26),
+                                border: Border.all(
+                                  color: Colors.white.withValues(
+                                      alpha: dark ? .28 : .75),
+                                  width: 1,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: .18),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
+                                    color: Colors.black.withValues(
+                                        alpha: dark ? .28 : .12),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.white.withValues(
+                                        alpha: dark ? .10 : .55),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, -1),
                                   ),
                                 ],
                               ),
@@ -172,12 +197,26 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
                                   Expanded(
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
+                                      onTapDown: (_) =>
+                                          setState(() => _pressedIdx = i),
+                                      onTapUp: (_) => setState(() => _pressedIdx = -1),
+                                      onTapCancel: () =>
+                                          setState(() => _pressedIdx = -1),
                                       onTap: () => _tapItem(items[i]),
-                                      child: _itemLabel(
-                                        dark: dark,
-                                        selected: i == _pillIndex,
-                                        label: items[i] == '其他' ? '其他' : _label(items[i]),
-                                        icon: _iconFor(items[i]),
+                                      child: AnimatedScale(
+                                        // 按下轻微内缩（同主界面底栏的按压反馈）
+                                        scale: _pressedIdx == i ? 0.92 : 1.0,
+                                        duration:
+                                            const Duration(milliseconds: 120),
+                                        curve: Curves.easeOutCubic,
+                                        child: _itemLabel(
+                                          dark: dark,
+                                          selected: i == _pillIndex,
+                                          label: items[i] == '其他'
+                                              ? '其他'
+                                              : _label(items[i]),
+                                          icon: _iconFor(items[i]),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -193,11 +232,19 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
           const SizedBox(width: 10),
           // ③ 导入按钮：与左侧同一套玻璃
           GestureDetector(
+            onTapDown: (_) => setState(() => _pressedAdd = true),
+            onTapUp: (_) => setState(() => _pressedAdd = false),
+            onTapCancel: () => setState(() => _pressedAdd = false),
             onTap: () {
               HapticFeedback.selectionClick();
               widget.onImport();
             },
-            child: AppGlass(
+            child: AnimatedScale(
+              // ＋ 按钮同样的按压反馈
+              scale: _pressedAdd ? 0.90 : 1.0,
+              duration: const Duration(milliseconds: 120),
+              curve: Curves.easeOutCubic,
+              child: AppGlass(
                 radius: 32,
                 width: _h,
                 height: _h,
@@ -209,6 +256,7 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
                   ),
               ),
               ),
+            ),
           ),
         ],
       ),

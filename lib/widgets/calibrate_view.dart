@@ -65,13 +65,8 @@ class _CalibrateViewState extends State<CalibrateView> {
             height: dh,
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: Image.file(
-                    File(widget.imagePath),
-                    fit: BoxFit.fill,
-                    gaplessPlayback: true,
-                  ),
-                ),
+                // ① 绿色实心填充（画在壳图下面 → 只从屏幕孔透出，
+                //    溢出到边框上就说明标定偏了，一眼可见）
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _RectPainter(
@@ -80,6 +75,27 @@ class _CalibrateViewState extends State<CalibrateView> {
                       cornerR: widget.cornerR,
                       color: widget.rectColor,
                       handleSize: _handleSize,
+                      topLayer: false,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Image.file(
+                    File(widget.imagePath),
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                  ),
+                ),
+                // ② 1px 绿色框线（画在最上层，边界清晰可对齐）
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _RectPainter(
+                      rect: widget.rect,
+                      scale: _scale,
+                      cornerR: widget.cornerR,
+                      color: widget.rectColor,
+                      handleSize: _handleSize,
+                      topLayer: true,
                     ),
                   ),
                 ),
@@ -192,12 +208,17 @@ class _RectPainter extends CustomPainter {
   final Color color;
   final double handleSize;
 
+  /// false = 画在壳图下面（压暗 + 绿色实心填充）
+  /// true  = 画在壳图上面（1px 绿色框线 + 四角把手）
+  final bool topLayer;
+
   _RectPainter({
     required this.rect,
     required this.scale,
     required this.cornerR,
     required this.color,
     required this.handleSize,
+    this.topLayer = true,
   });
 
   @override
@@ -210,39 +231,46 @@ class _RectPainter extends CustomPainter {
     );
     final rrect = RRect.fromRectAndRadius(r, Radius.circular(cornerR * scale));
 
-    // 外圈遮罩（屏幕外压暗）
-    final path = Path()
-      ..addRect(Offset.zero & size)
-      ..addRRect(rrect)
-      ..fillType = PathFillType.evenOdd;
-    canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: 0.35));
+    // 统一用绿色（1px 框线与内部填充同色）
+    const green = Color(0xFF00DC5A);
 
-    // 屏幕边框
-    final border = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = color;
-    canvas.drawRRect(rrect, border);
+    if (!topLayer) {
+      // ── 下层：压暗框外 + 屏幕孔内整块绿色 ──
+      final path = Path()
+        ..addRect(Offset.zero & size)
+        ..addRRect(rrect)
+        ..fillType = PathFillType.evenOdd;
+      canvas.drawPath(
+          path, Paint()..color = Colors.black.withValues(alpha: 0.28));
+      // 绿色实心（含 1px 同色描边 = 整块绿）
+      canvas.drawRRect(rrect, Paint()..color = green);
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = green,
+      );
+      return;
+    }
 
-    // 框内中心十字
-    final cx = r.center.dx, cy = r.center.dy;
-    final cross = Paint()
-      ..strokeWidth = 1
-      ..color = Colors.white.withValues(alpha: 0.55);
-    canvas.drawLine(Offset(r.left, cy), Offset(r.right, cy), cross);
-    canvas.drawLine(Offset(cx, r.top), Offset(cx, r.bottom), cross);
+    // ── 上层：内部整块同色绿 + 1px 绿色框线（四周不加方块）──
+    canvas.drawRRect(rrect, Paint()..color = green);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = green,
+    );
 
-    // 高亮描边
-    final hl = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = Colors.white.withValues(alpha: 0.8);
-    canvas.drawRRect(rrect, hl);
   }
 
   @override
   bool shouldRepaint(covariant _RectPainter old) =>
       old.rect.x != rect.x || old.rect.y != rect.y ||
       old.rect.w != rect.w || old.rect.h != rect.h ||
-      old.scale != scale || old.cornerR != cornerR;
+      old.scale != scale ||
+      old.cornerR != cornerR ||
+      old.topLayer != topLayer;
 }

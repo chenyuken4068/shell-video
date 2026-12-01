@@ -16,6 +16,7 @@ class AppSettings {
   bool autoSaveBg; // 自动留存模板背景（色值/背景图/缩放偏移）
   bool autoPickBg; // 自动取色：把素材首帧当背景（放大+模糊）
   bool bootAnim; // 开屏动画（启动时显示合成台原理图动画）
+  String contentFit; // 画面合成方式：cover = 等比裁切（默认）/ stretch = 拉伸贴合
   String navGlass; // 底栏玻璃效果：matte = 柔光玻璃（默认）/ liquid = 液态玻璃
   double navGlassOpacity; // 液态玻璃通透度（越小越透），0.02 ~ 0.30
   String themeMode; // 背景模式：light = 白色（默认）/ dark = 黑色 / system = 跟随系统
@@ -36,6 +37,7 @@ class AppSettings {
     this.autoSaveBg = true,
     this.autoPickBg = true,
     this.bootAnim = true,
+    this.contentFit = 'cover',
     this.navGlass = 'matte',
     this.navGlassOpacity = 0.02,
     this.themeMode = 'light',
@@ -54,6 +56,7 @@ class AppSettings {
     bool? autoSaveBg,
     bool? autoPickBg,
     bool? bootAnim,
+    String? contentFit,
     String? navGlass,
     double? navGlassOpacity,
     String? themeMode,
@@ -70,7 +73,8 @@ class AppSettings {
         autoSaveBg: autoSaveBg ?? this.autoSaveBg,
         autoPickBg: autoPickBg ?? this.autoPickBg,
         bootAnim: bootAnim ?? this.bootAnim,
-        navGlass: navGlass ?? this.navGlass,
+        contentFit: contentFit ?? this.contentFit,
+      navGlass: navGlass ?? this.navGlass,
         navGlassOpacity: navGlassOpacity ?? this.navGlassOpacity,
         themeMode: themeMode ?? this.themeMode,
         tplGroups: tplGroups ?? this.tplGroups,
@@ -104,6 +108,7 @@ class AppSettings {
         'autoSaveBg': autoSaveBg,
         'autoPickBg': autoPickBg,
         'bootAnim': bootAnim,
+        'contentFit': contentFit,
         'navGlass': navGlass,
         'navGlassOpacity': navGlassOpacity,
         'themeMode': themeMode,
@@ -121,7 +126,8 @@ class AppSettings {
         autoSaveBg: j['autoSaveBg'] as bool? ?? true,
         autoPickBg: j['autoPickBg'] as bool? ?? true,
         bootAnim: j['bootAnim'] as bool? ?? true,
-        navGlass: j['navGlass'] as String? ?? 'matte',
+        contentFit: j['contentFit'] as String? ?? 'cover',
+      navGlass: j['navGlass'] as String? ?? 'matte',
         navGlassOpacity: (j['navGlassOpacity'] as num?)?.toDouble() ?? 0.02,
         themeMode: j['themeMode'] as String? ?? 'light',
         tplGroups:

@@ -296,7 +296,62 @@ class _SdfGlassNavBarState extends State<SdfGlassNavBar>
                     else
                       // 稳定版：完全通透，不模糊、不染色（背景原样透出）
                       const SizedBox.shrink(),
-                    // ② 兜底/点击涟漪层（着色器生效时只画涟漪）
+                    // ①.5 液态玻璃外观：淡蓝底 + 顶部镜面高光 + 亮边（AuraPlayer 风格）
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  child: Stack(
+                    children: [
+                      // 淡蓝玻璃底色（约 20% 不透明度）
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: AppColors.isDark
+                              ? const Color(0x330B1220)
+                              : const Color(0x33D6E8FF),
+                        ),
+                      ),
+                      // 顶部镜面高光条
+                      Positioned(
+                        left: 9,
+                        right: 9,
+                        top: 1.5,
+                        height: 26,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withValues(alpha: .80),
+                                Colors.white.withValues(alpha: .18),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                              stops: const [0.0, 0.55, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 亮边（1px 白 + 淡蓝）
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(widget.radius),
+                            border: Border.all(
+                              color: Colors.white.withValues(
+                                  alpha: AppColors.isDark ? .22 : .55),
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // ② 兜底/点击涟漪层（着色器生效时只画涟漪）
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _SdfGlassPainter(
@@ -334,8 +389,10 @@ class _SdfGlassNavBarState extends State<SdfGlassNavBar>
                                             : widget.items[i].icon,
                                         size: 22,
                                         color: i == widget.currentIndex
-                                            ? AppColors.navIcon
-                                            : AppColors.navIconDim,
+                    ? AppColors.accent
+                    : (AppColors.isDark
+                        ? Colors.white.withValues(alpha: .82)
+                        : const Color(0xFF1A2233)),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(

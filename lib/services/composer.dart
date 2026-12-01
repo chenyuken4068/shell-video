@@ -23,6 +23,8 @@ class Composer {
   /// [canvasRatio] 画布宽高比（如 9/16、16/9、3/4、4/3、1/1.414、1.414/1；0=按屏占比自然比例）
   /// [bgImagePath] 背景图（等比 cover 铺画布，可缩放/偏移）；为空时用 [background] 纯色
   static Future<void> composeVideo({
+  /// true = 拉伸贴合屏幕孔（不保持宽高比）
+  bool contentStretch = false,
     required ShellTemplate template,
     required String videoPath,
     required VideoInfo info,
@@ -111,9 +113,8 @@ class Composer {
     }
 
     final filter = StringBuffer()
-      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}scale=${template.screenW + 4}:${template.screenH + 4}:flags=bicubic:'
-          'force_original_aspect_ratio=increase,crop=${template.screenW}:'
-          '${template.screenH}:((iw-${template.screenW})/2):((ih-${template.screenH})/2),'
+      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}'
+          '${contentStretch ? 'scale=${template.screenW}:${template.screenH}:flags=bicubic,' : 'scale=${template.screenW + 4}:${template.screenH + 4}:flags=bicubic:force_original_aspect_ratio=increase,crop=${template.screenW}:${template.screenH}:((iw-${template.screenW})/2):((ih-${template.screenH})/2),'}'
           'setsar=1,format=rgba[v0];')
       ..write('[2:v]format=gray[mask];')
       ..write('[v0][mask]alphamerge[va];');
@@ -207,6 +208,8 @@ class Composer {
 
   /// 抽取 [atSecond] 时刻合成一张带壳截图
   static Future<String> composeScreenshot({
+  /// true = 拉伸贴合屏幕孔（不保持宽高比）
+  bool contentStretch = false,
     required ShellTemplate template,
     required String videoPath,
     required double atSecond,
@@ -260,9 +263,8 @@ class Composer {
     }
 
     final filter = StringBuffer()
-      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}scale=${template.screenW + 4}:${template.screenH + 4}:flags=bicubic:'
-          'force_original_aspect_ratio=increase,crop=${template.screenW}:'
-          '${template.screenH}:((iw-${template.screenW})/2):((ih-${template.screenH})/2),'
+      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}'
+          '${contentStretch ? 'scale=${template.screenW}:${template.screenH}:flags=bicubic,' : 'scale=${template.screenW + 4}:${template.screenH + 4}:flags=bicubic:force_original_aspect_ratio=increase,crop=${template.screenW}:${template.screenH}:((iw-${template.screenW})/2):((ih-${template.screenH})/2),'}'
           'setsar=1,format=rgba[v0];')
       ..write('[2:v]format=gray[mask];')
       ..write('[v0][mask]alphamerge[va];');
@@ -322,6 +324,8 @@ class Composer {
 
   /// 单帧图片合成带壳图（图片创作）：输入一张图片 → 输出带壳 PNG
   static Future<String> composeImage({
+  /// true = 拉伸贴合屏幕孔（不保持宽高比）
+  bool contentStretch = false,
     required ShellTemplate template,
     required String imagePath,
     required String outputPath,
@@ -396,9 +400,8 @@ class Composer {
     }
 
     final filter = StringBuffer()
-      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}scale=${sw + 6}:${sh + 6}:'
-          'force_original_aspect_ratio=increase,crop=$sw:'
-          '$sh:((iw-$sw)/2):((ih-$sh)/2),'
+      ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}'
+          '${contentStretch ? 'scale=$sw:$sh:flags=bicubic,' : 'scale=${sw + 6}:${sh + 6}:force_original_aspect_ratio=increase,crop=$sw:$sh:((iw-$sw)/2):((ih-$sh)/2),'}'
           'setsar=1,format=rgba[v0];')
       ..write('[2:v]format=gray[mask];')
       ..write('[v0][mask]alphamerge[va];');
@@ -732,6 +735,8 @@ class Composer {
   /// [ratio] 屏占比：屏幕框占成品画布比例（如 0.9 = 标定框占 90%，四周等宽留白）
   /// [canvasRatio] 画布宽高比（9/16、16/9、3/4、4/3、1/1.414、1.414/1；0=按屏占比自然比例）
   static Future<void> composeTransparent({
+  /// true = 拉伸贴合屏幕孔（不保持宽高比）
+  bool contentStretch = false,
     required ShellTemplate template,
     /// 内容可选：为空时只做「背景 + 外壳」的静态图
     String? contentPath,
@@ -824,9 +829,8 @@ class Composer {
     final filter = StringBuffer();
     if (hasContent) {
       filter
-        ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}scale=${sw + 4}:${sh + 4}:'
-            'force_original_aspect_ratio=increase,crop=$sw:'
-            '$sh:((iw-$sw)/2):((ih-$sh)/2),'
+        ..write('[0:v]${contentQuarterTurns == 1 ? 'transpose=1,' : contentQuarterTurns == 3 ? 'transpose=2,' : ''}'
+            '${contentStretch ? 'scale=$sw:$sh:flags=bicubic,' : 'scale=${sw + 4}:${sh + 4}:force_original_aspect_ratio=increase,crop=$sw:$sh:((iw-$sw)/2):((ih-$sh)/2),'}'
             'setsar=1,format=rgba[v0];')
         ..write('[$maskIdx:v]format=gray[mask];')
         ..write('[v0][mask]alphamerge[va];');
@@ -867,8 +871,11 @@ class Composer {
             '${bgBlur && bgBlurSigma > 0 ? 'gblur=sigma=${(bgBlurSigma * cw / 360.0).toStringAsFixed(1)},' : ''}setsar=1,format=rgba[bgv];')
         ..write('[base][bgv]overlay=$ox:$oy:format=auto[bg0];');
     } else {
+      // alpha=0 → 透明画布（自制/透明模板导出真透明 PNG）
+      final alpha = (bgColor >> 24) & 0xFF;
       final hex = (bgColor & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
-      filter.write('color=c=0x$hex:s=${cw}x$ch:d=$duration[bg0];');
+      final bgSpec = alpha == 0 ? 'black@0.0' : '0x$hex';
+      filter.write('color=c=$bgSpec:s=${cw}x$ch:d=$duration[bg0];');
     }
 
     // ── 图层：背景（最底层）→ 内容（可选，R 角遮罩贴屏幕）→ 外壳（最后画，盖住内容圆弧外扩）──

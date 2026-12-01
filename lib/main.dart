@@ -18,6 +18,7 @@ Future<void> main() async {
   try {
     final settings = await SettingsStore().load();
     gNavGlass.value = settings.navGlass;
+    gContentFit.value = settings.contentFit;
     gNavGlassOpacity.value = settings.navGlassOpacity;
     gTplGroups.value = settings.tplGroups;
     gTplHidden.value = settings.tplHidden;

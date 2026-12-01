@@ -1,5 +1,6 @@
 import '../theme/app_theme.dart';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -24,6 +25,8 @@ class MainShell extends StatefulWidget {
 
 /// 底栏玻璃效果（设置页可切换，即时生效）：matte = 柔光玻璃 / liquid = 液态玻璃
 final ValueNotifier<String> gNavGlass = ValueNotifier<String>('matte');
+/// 画面合成方式：cover = 等比裁切 / stretch = 拉伸贴合
+final ValueNotifier<String> gContentFit = ValueNotifier<String>('cover');
 
 /// 液态玻璃通透度（越小越透，0.02 ~ 0.30），设置页可调，即时生效
 final ValueNotifier<double> gNavGlassOpacity = ValueNotifier<double>(0.11);
@@ -163,44 +166,49 @@ class _MainShellState extends State<MainShell> {
             )
           else
             LiquidGlassFloatingNavBar(
-            child: LiquidGlassNavBar(
-              // 底色：纯白 + 模糊（原来走包的自适应 tint = 近白偏灰 0xFFF8F8FA）
-              // 柔光玻璃：透明度（通透 ↔ 实）+ 外圈高光描边
-              settings: (AppColors.isDark
-                      ? LiquidGlassSettings.matteDark
-                      : LiquidGlassSettings.matteLight)
-                  .copyWith(
-                tintOpacity: 0.03 + gNavGlassOpacity.value * 0.85, // 通透 0.03 → 实 0.28
+              child:   LiquidGlassNavBar(
+                // 底色：纯白 + 模糊（原来走包的自适应 tint = 近白偏灰 0xFFF8F8FA）
+                // 柔光玻璃：透明度（通透 ↔ 实）+ 外圈高光描边
+                settings: (AppColors.isDark
+                        ? LiquidGlassSettings.matteDark
+                        : LiquidGlassSettings.matteLight)
+                    .copyWith(
+                // 柔光玻璃（原版）：纯白着色 + 模糊 + 外圈高光描边
+                tintOpacity: 0.03 + gNavGlassOpacity.value * 0.85,
                 blurSigma: 8 + gNavGlassOpacity.value * 45,
-                borderOpacity: 0.55, // 高光描边
+                borderOpacity: 0.55,
                 borderWidth: 1.5,
-              ),
-              currentIndex: _tab,
-              onTap: _switchTo,
-              // Android 指示器动画：弹性缩放跟随
-              androidAnimationStyle: LiquidGlassNavBarAnimationStyle.elastic,
-              // 配色：选中 = 墨黑，未选中 = 灰黑（纯黑白，不带主题蓝）
-              activeColor: AppColors.navIcon,
-              inactiveColor: AppColors.navIconDim,
-              items: [
-                LiquidGlassNavItem(
-                  icon: Icon(Icons.add_box_outlined, color: AppColors.navIconDim),
-                  activeIcon: Icon(Icons.add_box, color: AppColors.navIcon),
-                  label: '创作',
                 ),
-                LiquidGlassNavItem(
-                  icon: Icon(Icons.video_library_outlined, color: AppColors.navIconDim),
-                  activeIcon: Icon(Icons.video_library, color: AppColors.navIcon),
-                  label: '图库',
+                currentIndex: _tab,
+                onTap: _switchTo,
+                // Android 指示器动画：弹性缩放跟随
+                androidAnimationStyle: LiquidGlassNavBarAnimationStyle.elastic,
+                // 关闭包自带胶囊：改用自己叠加的「置顶磨砂胶囊」
+                indicatorColor: Color(0x14FFFFFF),
+                // 配色：选中 = 墨黑，未选中 = 灰黑（纯黑白，不带主题蓝）
+                activeColor: AppColors.accent,
+                inactiveColor: AppColors.isDark
+                    ? Colors.white.withValues(alpha: .82)
+                    : const Color(0xFF1A2233),
+                items: [
+                  LiquidGlassNavItem(
+                    icon: Icon(Icons.add_box_outlined),
+                    activeIcon: Icon(Icons.add_box),
+                    label: '创作',
+                  ),
+                  LiquidGlassNavItem(
+                    icon: Icon(Icons.video_library_outlined),
+                    activeIcon: Icon(Icons.video_library),
+                    label: '图库',
+                  ),
+                  LiquidGlassNavItem(
+                    icon: Icon(Icons.person_outline),
+                    activeIcon: Icon(Icons.person),
+                    label: '我的',
+                  ),
+                ],
                 ),
-                LiquidGlassNavItem(
-                  icon: Icon(Icons.person_outline, color: AppColors.navIconDim),
-                  activeIcon: Icon(Icons.person, color: AppColors.navIcon),
-                  label: '我的',
-                ),
-              ],
             ),
-          ),
         ],
       ),
     );

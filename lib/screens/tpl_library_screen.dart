@@ -103,8 +103,7 @@ const _kModels = <_Model>[
   _Model(brand: '小米', series: '数字系列', model: '14 Pro'),
 
   _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
-
-  // OPPO（含新合入的内置模板：OPPO / 一加 / 真我 都归在 OPPO 品牌下）
+  // 红米（REDMI，独立分组）
 
   _Model(brand: 'OPPO', series: 'Find 系列', model: 'Find X10 Pro Max', displayName: 'OPPO Find X10 Pro Max', templateId: 'builtin_oppo_findx10promax_moonwhite'),
     _Model(brand: 'OPPO', series: 'Find 系列', model: 'Find X9S Pro', displayName: 'OPPO Find X9S Pro', templateId: 'builtin_oppo_findx9spro_freewhite'),
@@ -169,7 +168,7 @@ _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic7 Pro'),
   _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic6 Pro'),
 
   _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic6'),
-
+  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 Pro Air', displayName: '荣耀 Magic8 Pro Air', templateId: 'builtin_honor_magic8proair_c1'),  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 RSR 保时捷设计', displayName: '荣耀 Magic8 RSR 保时捷设计', templateId: 'builtin_honor_magic8rsr_c1'),
 ];
 
 /// 模板库二级页：品牌分类 + 机型列表

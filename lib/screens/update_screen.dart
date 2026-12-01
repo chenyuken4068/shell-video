@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_log.dart';
 import '../theme/app_theme.dart';
+import '../widgets/liquid_glass.dart';
 
 /// 远程更新清单地址（多源容错，国内网络自动降级）
 ///
@@ -551,38 +552,45 @@ class _UpdateScreenState extends State<UpdateScreen> {
               }
             }
           : _check,
-      child: Container(
-        height: 64,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(32),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF4A90FF), Color(0xFF2F6BFF)],
+      child: LiquidGlass(
+        borderRadius: 32,
+        blur: 24,
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Container(
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF4A90FF), Color(0xFF2F6BFF)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2F6BFF).withValues(alpha: .30),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(has ? Icons.download_rounded : Icons.refresh_rounded,
+                    size: 18, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(
+                  has ? '下载更新' : '检测更新',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2F6BFF).withValues(alpha: .32),
-              blurRadius: 22,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(has ? Icons.download_rounded : Icons.refresh_rounded,
-                size: 18, color: Colors.white),
-            const SizedBox(width: 8),
-            Text(
-              has ? '下载更新' : '检测更新',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800),
-            ),
-          ],
         ),
       ),
     );

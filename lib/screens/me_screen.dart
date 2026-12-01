@@ -23,7 +23,7 @@ import '../services/template_store.dart';
 import '../widgets/glass_preview_tile.dart';
 
 import '../widgets/main_shell.dart'
-    show gTplGroups, gTplHidden, gTab, gNavGlass, gNavGlassOpacity, gThemeMode;
+    show gTplGroups, gContentFit, gTplHidden, gTab, gNavGlass, gNavGlassOpacity, gThemeMode;
 
 import 'tpl_library_screen.dart';
 
@@ -916,6 +916,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   late int _fps = widget.initial.fps;
 
   late bool _autoSaveBg = widget.initial.autoSaveBg;
+  late String _contentFit = widget.initial.contentFit;
 
   /// 改动即生效 + 立刻写盘（**只改本页字段**，其它设置保留）
   Future<void> _apply() async {
@@ -925,7 +926,9 @@ class _SettingsSheetState extends State<_SettingsSheet> {
       hardware: _hardware,
       fps: _fps,
       autoSaveBg: _autoSaveBg,
+      contentFit: _contentFit,
     ));
+    gContentFit.value = _contentFit;
   }
 
 
@@ -1093,6 +1096,34 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           ),
 
 
+          const SizedBox(height: 16),
+
+          const Text('画面合成',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+
+          const SizedBox(height: 8),
+
+          Row(
+            children: [
+              _seg('等比裁切', _contentFit != 'stretch', () => setState(() {
+                    _contentFit = 'cover';
+                  })),
+              const SizedBox(width: 10),
+              _seg('拉伸贴合', _contentFit == 'stretch', () => setState(() {
+                    _contentFit = 'stretch';
+                  })),
+            ],
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            _contentFit == 'stretch'
+                ? '素材会被拉伸填满屏幕孔，四边严丝合缝，比例可能变形'
+                : '素材等比放大后居中裁切，不变形，但边缘可能被裁掉',
+            style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.textSub),
+          ),
+
           const SizedBox(height: 14),
           Text(
             '建议选 1080P + 30 帧：导出速度最快，效果最佳；'
@@ -1193,17 +1224,20 @@ class _GeneralSheetState extends State<_GeneralSheet> {
   void _apply() {
     gNavGlass.value = _glass;
     gNavGlassOpacity.value = _opacity;
+    gContentFit.value = _contentFit;
     gThemeMode.value = AppTheme.parse(_mode);
     SettingsStore().load().then((cur) => SettingsStore().save(cur.copyWith(
           autoPickBg: _autoPick,
           navGlass: _glass,
           navGlassOpacity: _opacity,
+          contentFit: _contentFit,
           themeMode: _mode,
         )));
   }
 
 
   late String _glass = 'matte'; // 只保留柔光玻璃
+  late String _contentFit = widget.initial.contentFit;
 
   late double _opacity = widget.initial.navGlassOpacity;
 
@@ -1334,6 +1368,29 @@ class _GeneralSheetState extends State<_GeneralSheet> {
               ],
             ),
             const SizedBox(height: 18),
+            const Text('画面合成',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Row(children: [
+              _seg('等比裁切', _contentFit != 'stretch', () => setState(() {
+                    _contentFit = 'cover';
+                    _apply();
+                  })),
+              const SizedBox(width: 10),
+              _seg('拉伸贴合', _contentFit == 'stretch', () => setState(() {
+                    _contentFit = 'stretch';
+                    _apply();
+                  })),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              _contentFit == 'stretch'
+                  ? '素材会被拉伸填满屏幕孔（四边严丝合缝，比例可能变形）'
+                  : '素材等比放大后居中裁切（不变形，可能被裁掉边缘）',
+              style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.textSub),
+            ),
+
+            const SizedBox(height: 18),
             const Text('底栏玻璃效果',
 
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -1378,7 +1435,6 @@ class _GeneralSheetState extends State<_GeneralSheet> {
                       const RoundSliderOverlayShape(overlayRadius: 14),
 
                   thumbShape: RoundSliderThumbShape(
-
                       enabledThumbRadius: 9, elevation: 2),
 
                 ),
@@ -1396,7 +1452,6 @@ class _GeneralSheetState extends State<_GeneralSheet> {
                     setState(() => _opacity = v);
 
                     gNavGlassOpacity.value = v; // 即时生效
-
                   },
 
                 ),
@@ -1410,11 +1465,9 @@ class _GeneralSheetState extends State<_GeneralSheet> {
                 children: [
 
                   Text('通透',
-
                       style: TextStyle(fontSize: 11.5, color: AppColors.textSub)),
 
                   Text('实',
-
                       style: TextStyle(fontSize: 11.5, color: AppColors.textSub)),
 
                 ],

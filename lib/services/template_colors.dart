@@ -231,6 +231,44 @@ const Map<String, List<ColorVariant>> kColorVariants = {
       ColorVariant('旭日金', 'builtin_honor_magic8_xuri', 0xFF89827A),
       ColorVariant('绒黑色', 'builtin_honor_magic8_ronghei', 0xFF747475),
     ],
+  // ── builtin_honor_magic8proair_c1 ──
+  'builtin_honor_magic8proair_c1': [
+    ColorVariant('仙紫', 'builtin_honor_magic8proair_c1', 0xFFADA8C0),
+    ColorVariant('影黑', 'builtin_honor_magic8proair_c2', 0xFF5E5F65),
+    ColorVariant('羽白', 'builtin_honor_magic8proair_c3', 0xFFE1E3E7),
+    ColorVariant('轻橙', 'builtin_honor_magic8proair_c4', 0xFFD77C3E),
+  ],
+  // ── builtin_honor_magic8rsr_c1 ──
+  'builtin_honor_magic8rsr_c1': [
+    ColorVariant('月光石', 'builtin_honor_magic8rsr_c1', 0xFFB2AFBA),
+    ColorVariant('板岩灰', 'builtin_honor_magic8rsr_c2', 0xFFAAACB1),
+  ],
+  // ── builtin_redmi_k70_c1 ──
+  'builtin_redmi_k70_c1': [
+    ColorVariant('墨羽', 'builtin_redmi_k70_c1', 0xFF606065),
+    ColorVariant('改墨羽', 'builtin_redmi_k70_c2', 0xFF606065),
+    ColorVariant('改竹月蓝', 'builtin_redmi_k70_c3', 0xFF667677),
+    ColorVariant('晴雪', 'builtin_redmi_k70_c4', 0xFFE6E7EB),
+    ColorVariant('浅茄紫', 'builtin_redmi_k70_c5', 0xFFABA3B7),
+    ColorVariant('竹月蓝', 'builtin_redmi_k70_c6', 0xFF677677),
+  ],
+  // ── builtin_xiaomi_15pro_c1 ──
+  'builtin_xiaomi_15pro_c1': [
+    ColorVariant('云杉绿', 'builtin_xiaomi_15pro_c1', 0xFF7F867F),
+    ColorVariant('亮银版', 'builtin_xiaomi_15pro_c2', 0xFF898A8E),
+    ColorVariant('岩石灰', 'builtin_xiaomi_15pro_c3', 0xFF919497),
+    ColorVariant('白色', 'builtin_xiaomi_15pro_c4', 0xFFADADAE),
+  ],
+  // ── builtin_xiaomi_15ultra_c1 ──
+  'builtin_xiaomi_15ultra_c1': [
+    ColorVariant('经典黑银', 'builtin_xiaomi_15ultra_c1', 0xFF8D8D8E),
+  ],
+  // ── builtin_xiaomi_17ultra_c1 ──
+  'builtin_xiaomi_17ultra_c1': [
+    ColorVariant('米白色', 'builtin_xiaomi_17ultra_c1', 0xFFA5A5A5),
+    ColorVariant('黑色', 'builtin_xiaomi_17ultra_c2', 0xFF707174),
+    ColorVariant('黑银色', 'builtin_xiaomi_17ultra_c3', 0xFF938F8A),
+  ],
 };
 
 /// 模板库展示图（正反图）: templateId → assets 路径

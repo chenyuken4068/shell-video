@@ -12,34 +12,34 @@
         "honor_magic8_tianqing": {
           "file": "honor_magic8_tianqing.png",
           "x": 270,
-          "y": 242,
+          "y": 246,
           "w": 1804,
-          "h": 3972,
-          "r": 222
+          "h": 3964,
+          "r": 221
         },
         "honor_magic8_xuri": {
           "file": "honor_magic8_xuri.png",
           "x": 270,
-          "y": 242,
+          "y": 243,
           "w": 1804,
-          "h": 3972,
+          "h": 3970,
           "r": 222
         },
         "honor_magic8_ronghei": {
           "file": "honor_magic8_ronghei.png",
           "x": 270,
-          "y": 242,
+          "y": 241,
           "w": 1804,
-          "h": 3972,
+          "h": 3974,
           "r": 222
         },
         "honor_magic8_xuebai": {
           "file": "honor_magic8_xuebai.png",
           "x": 270,
-          "y": 242,
+          "y": 241,
           "w": 1804,
-          "h": 3972,
-          "r": 222
+          "h": 3974,
+          "r": 221
         }
       }
     },
@@ -51,35 +51,35 @@
       "colors": {
         "honor_magic8p_tianqing": {
           "file": "honor_magic8p_tianqing.png",
-          "x": 278,
-          "y": 244,
+          "x": 287,
+          "y": 250,
           "w": 1804,
-          "h": 3998,
-          "r": 222
+          "h": 4021,
+          "r": 228
         },
         "honor_magic8p_xuri": {
           "file": "honor_magic8p_xuri.png",
-          "x": 278,
-          "y": 244,
+          "x": 288,
+          "y": 248,
           "w": 1804,
-          "h": 3998,
-          "r": 222
+          "h": 4024,
+          "r": 213
         },
         "honor_magic8p_ronghei": {
           "file": "honor_magic8p_ronghei.png",
-          "x": 278,
-          "y": 244,
+          "x": 270,
+          "y": 241,
           "w": 1804,
-          "h": 3998,
+          "h": 3974,
           "r": 222
         },
         "honor_magic8p_xuebai": {
           "file": "honor_magic8p_xuebai.png",
-          "x": 278,
-          "y": 244,
+          "x": 270,
+          "y": 241,
           "w": 1804,
-          "h": 3998,
-          "r": 222
+          "h": 3974,
+          "r": 221
         }
       }
     },
@@ -203,10 +203,10 @@
       "colors": {
         "iqoo15_chuanqi": {
           "file": "iqoo15_chuanqi.png",
-          "x": 547,
-          "y": 501,
+          "x": 537,
+          "y": 480,
           "w": 1806,
-          "h": 3957,
+          "h": 3958,
           "r": 192
         },
         "iqoo15_lingyun": {
@@ -219,11 +219,11 @@
         },
         "iqoo15_kuangye": {
           "file": "iqoo15_kuangye.png",
-          "x": 547,
-          "y": 501,
+          "x": 552,
+          "y": 506,
           "w": 1806,
           "h": 3957,
-          "r": 192
+          "r": 193
         },
         "iqoo15_wangzhe": {
           "file": "iqoo15_wangzhe.png",
@@ -231,15 +231,15 @@
           "y": 501,
           "w": 1806,
           "h": 3957,
-          "r": 192
+          "r": 188
         },
         "iqoo15_saidao": {
           "file": "iqoo15_saidao.png",
-          "x": 547,
-          "y": 501,
+          "x": 485,
+          "y": 393,
           "w": 1806,
-          "h": 3957,
-          "r": 192
+          "h": 3958,
+          "r": 196
         }
       }
     },
@@ -251,19 +251,19 @@
       "colors": {
         "iqoo15ultra_silver2049": {
           "file": "iqoo15ultra_silver2049.png",
-          "x": 462,
-          "y": 340,
+          "x": 456,
+          "y": 331,
           "w": 1806,
-          "h": 3970,
-          "r": 183
+          "h": 3969,
+          "r": 182
         },
         "iqoo15ultra_black2077": {
           "file": "iqoo15ultra_black2077.png",
-          "x": 462,
-          "y": 340,
+          "x": 467,
+          "y": 350,
           "w": 1806,
           "h": 3970,
-          "r": 183
+          "r": 184
         }
       }
     },
@@ -276,26 +276,26 @@
         "oneplus13_bailu": {
           "file": "oneplus13_bailu.png",
           "x": 409,
-          "y": 266,
+          "y": 261,
           "w": 1804,
           "h": 3927,
           "r": 138
         },
         "oneplus13_landiao": {
           "file": "oneplus13_landiao.png",
-          "x": 409,
+          "x": 407,
           "y": 266,
           "w": 1804,
           "h": 3927,
-          "r": 138
+          "r": 140
         },
         "oneplus13_heiyao": {
           "file": "oneplus13_heiyao.png",
-          "x": 409,
+          "x": 420,
           "y": 266,
           "w": 1804,
-          "h": 3927,
-          "r": 138
+          "h": 3931,
+          "r": 134
         }
       }
     },
@@ -308,7 +308,7 @@
         "oneplus13t_yunmo": {
           "file": "oneplus13t_yunmo.png",
           "x": 562,
-          "y": 523,
+          "y": 524,
           "w": 1805,
           "h": 3916,
           "r": 196
@@ -316,18 +316,18 @@
         "oneplus13t_pengran": {
           "file": "oneplus13t_pengran.png",
           "x": 562,
-          "y": 523,
+          "y": 517,
           "w": 1805,
-          "h": 3916,
+          "h": 3919,
           "r": 196
         },
         "oneplus13t_chenwu": {
           "file": "oneplus13t_chenwu.png",
-          "x": 562,
+          "x": 558,
           "y": 523,
-          "w": 1805,
-          "h": 3916,
-          "r": 196
+          "w": 1804,
+          "h": 3905,
+          "r": 187
         }
       }
     },
@@ -339,7 +339,7 @@
       "colors": {
         "oneplus15_yuansha": {
           "file": "oneplus15_yuansha.png",
-          "x": 525,
+          "x": 524,
           "y": 463,
           "w": 1805,
           "h": 3921,
@@ -347,19 +347,19 @@
         },
         "oneplus15_juedui": {
           "file": "oneplus15_juedui.png",
-          "x": 525,
-          "y": 463,
+          "x": 528,
+          "y": 464,
           "w": 1805,
-          "h": 3921,
-          "r": 212
+          "h": 3928,
+          "r": 210
         },
         "oneplus15_wuguang": {
           "file": "oneplus15_wuguang.png",
           "x": 525,
-          "y": 463,
+          "y": 461,
           "w": 1805,
-          "h": 3921,
-          "r": 212
+          "h": 3918,
+          "r": 213
         }
       }
     },
@@ -371,7 +371,7 @@
       "colors": {
         "oneplus15t_songchi": {
           "file": "oneplus15t_songchi.png",
-          "x": 536,
+          "x": 535,
           "y": 485,
           "w": 1806,
           "h": 3915,
@@ -380,18 +380,18 @@
         "oneplus15t_zhiyu": {
           "file": "oneplus15t_zhiyu.png",
           "x": 536,
-          "y": 485,
-          "w": 1806,
-          "h": 3915,
-          "r": 209
+          "y": 486,
+          "w": 1807,
+          "h": 3917,
+          "r": 211
         },
         "oneplus15t_chuncui": {
           "file": "oneplus15t_chuncui.png",
           "x": 536,
           "y": 485,
-          "w": 1806,
-          "h": 3915,
-          "r": 209
+          "w": 1804,
+          "h": 3911,
+          "r": 207
         }
       }
     },
@@ -406,24 +406,24 @@
           "x": 385,
           "y": 219,
           "w": 1805,
-          "h": 3937,
+          "h": 3944,
           "r": 246
         },
         "oneplus16_huoxing": {
           "file": "oneplus16_huoxing.png",
-          "x": 385,
-          "y": 219,
+          "x": 387,
+          "y": 226,
           "w": 1805,
           "h": 3937,
-          "r": 246
+          "r": 244
         },
         "oneplus16_heian": {
           "file": "oneplus16_heian.png",
           "x": 385,
-          "y": 219,
-          "w": 1805,
+          "y": 218,
+          "w": 1804,
           "h": 3937,
-          "r": 246
+          "r": 248
         }
       }
     },
@@ -435,7 +435,7 @@
       "colors": {
         "oppo_findx10promax_warmorange": {
           "file": "oppo_findx10promax_warmorange.png",
-          "x": 415,
+          "x": 413,
           "y": 278,
           "w": 1804,
           "h": 3924,
@@ -444,16 +444,16 @@
         "oppo_findx10promax_moonwhite": {
           "file": "oppo_findx10promax_moonwhite.png",
           "x": 415,
-          "y": 278,
+          "y": 280,
           "w": 1804,
-          "h": 3924,
+          "h": 3922,
           "r": 248
         },
         "oppo_findx10promax_lighttitanium": {
           "file": "oppo_findx10promax_lighttitanium.png",
-          "x": 415,
+          "x": 418,
           "y": 278,
-          "w": 1804,
+          "w": 1805,
           "h": 3924,
           "r": 248
         }
@@ -547,35 +547,35 @@
       "colors": {
         "oppo_findx8_black": {
           "file": "oppo_findx8_black.png",
-          "x": 473,
-          "y": 362,
+          "x": 470,
+          "y": 361,
           "w": 1808,
           "h": 3954,
-          "r": 268
+          "r": 272
         },
         "oppo_findx8_pink": {
           "file": "oppo_findx8_pink.png",
-          "x": 473,
-          "y": 362,
+          "x": 472,
+          "y": 358,
           "w": 1808,
-          "h": 3954,
-          "r": 268
+          "h": 3953,
+          "r": 248
         },
         "oppo_findx8_white": {
           "file": "oppo_findx8_white.png",
-          "x": 473,
-          "y": 362,
+          "x": 474,
+          "y": 366,
           "w": 1808,
-          "h": 3954,
-          "r": 268
+          "h": 3956,
+          "r": 270
         },
         "oppo_findx8_blue": {
           "file": "oppo_findx8_blue.png",
-          "x": 473,
-          "y": 362,
+          "x": 475,
+          "y": 363,
           "w": 1808,
-          "h": 3954,
-          "r": 268
+          "h": 3955,
+          "r": 266
         }
       }
     },
@@ -587,11 +587,11 @@
       "colors": {
         "oppo_findx8s_black": {
           "file": "oppo_findx8s_black.png",
-          "x": 402,
+          "x": 401,
           "y": 253,
           "w": 1804,
-          "h": 3925,
-          "r": 173
+          "h": 3917,
+          "r": 174
         },
         "oppo_findx8s_moonwhite2": {
           "file": "oppo_findx8s_moonwhite2.png",
@@ -603,11 +603,11 @@
         },
         "oppo_findx8s_islandblue": {
           "file": "oppo_findx8s_islandblue.png",
-          "x": 402,
+          "x": 404,
           "y": 253,
           "w": 1804,
           "h": 3925,
-          "r": 173
+          "r": 169
         },
         "oppo_findx8s_sakura": {
           "file": "oppo_findx8s_sakura.png",
@@ -627,7 +627,7 @@
       "colors": {
         "oppo_findx8ultra_black": {
           "file": "oppo_findx8ultra_black.png",
-          "x": 553,
+          "x": 552,
           "y": 490,
           "w": 1805,
           "h": 3962,
@@ -636,18 +636,18 @@
         "oppo_findx8ultra_dawn": {
           "file": "oppo_findx8ultra_dawn.png",
           "x": 553,
-          "y": 490,
+          "y": 491,
           "w": 1805,
           "h": 3962,
           "r": 132
         },
         "oppo_findx8ultra_moonwhite2": {
           "file": "oppo_findx8ultra_moonwhite2.png",
-          "x": 553,
+          "x": 556,
           "y": 490,
           "w": 1805,
           "h": 3962,
-          "r": 132
+          "r": 130
         }
       }
     },
@@ -663,31 +663,31 @@
           "y": 151,
           "w": 1804,
           "h": 3948,
-          "r": 213
+          "r": 212
         },
         "oppo_findx9_red": {
           "file": "oppo_findx9_red.png",
           "x": 349,
           "y": 151,
-          "w": 1804,
-          "h": 3948,
-          "r": 213
+          "w": 1805,
+          "h": 3950,
+          "r": 214
         },
         "oppo_findx9_fogblack": {
           "file": "oppo_findx9_fogblack.png",
-          "x": 349,
+          "x": 348,
           "y": 151,
-          "w": 1804,
-          "h": 3948,
-          "r": 213
+          "w": 1805,
+          "h": 3942,
+          "r": 215
         },
         "oppo_findx9_frostwhite": {
           "file": "oppo_findx9_frostwhite.png",
           "x": 349,
-          "y": 151,
+          "y": 149,
           "w": 1804,
           "h": 3948,
-          "r": 213
+          "r": 212
         }
       }
     },
@@ -699,11 +699,11 @@
       "colors": {
         "oppo_findx9pro_titanium": {
           "file": "oppo_findx9pro_titanium.png",
-          "x": 432,
+          "x": 429,
           "y": 305,
           "w": 1806,
           "h": 3917,
-          "r": 223
+          "r": 222
         },
         "oppo_findx9pro_red": {
           "file": "oppo_findx9pro_red.png",
@@ -719,7 +719,7 @@
           "y": 305,
           "w": 1806,
           "h": 3917,
-          "r": 223
+          "r": 224
         }
       }
     },
@@ -731,35 +731,35 @@
       "colors": {
         "oppo_findx9spro_cyan": {
           "file": "oppo_findx9spro_cyan.png",
-          "x": 394,
-          "y": 251,
+          "x": 393,
+          "y": 250,
           "w": 1805,
-          "h": 3903,
+          "h": 3904,
           "r": 220
         },
         "oppo_findx9spro_orange": {
           "file": "oppo_findx9spro_orange.png",
-          "x": 394,
-          "y": 251,
+          "x": 393,
+          "y": 252,
           "w": 1805,
-          "h": 3903,
+          "h": 3898,
           "r": 220
         },
         "oppo_findx9spro_nativetitanium": {
           "file": "oppo_findx9spro_nativetitanium.png",
-          "x": 394,
-          "y": 251,
+          "x": 400,
+          "y": 258,
           "w": 1805,
-          "h": 3903,
+          "h": 3912,
           "r": 220
         },
         "oppo_findx9spro_freewhite": {
           "file": "oppo_findx9spro_freewhite.png",
           "x": 394,
-          "y": 251,
-          "w": 1805,
-          "h": 3903,
-          "r": 220
+          "y": 250,
+          "w": 1804,
+          "h": 3902,
+          "r": 218
         }
       }
     },
@@ -774,7 +774,7 @@
           "x": 359,
           "y": 404,
           "w": 1805,
-          "h": 3959,
+          "h": 3955,
           "r": 143
         },
         "oppo_findx9ultra_glacier": {
@@ -806,7 +806,7 @@
           "x": 370,
           "y": 205,
           "w": 1804,
-          "h": 3925,
+          "h": 3926,
           "r": 218
         },
         "realme_gt8_green": {
@@ -815,55 +815,55 @@
           "y": 205,
           "w": 1804,
           "h": 3925,
-          "r": 218
+          "r": 217
         },
         "realme_gt8_navy": {
           "file": "realme_gt8_navy.png",
-          "x": 370,
+          "x": 365,
           "y": 205,
-          "w": 1804,
+          "w": 1805,
           "h": 3925,
-          "r": 218
+          "r": 220
         }
       }
     },
     "realme_gt8pro": {
       "name": "真我 GT8 Pro",
       "zip": "realme_gt8pro.zip",
-      "size": 4321920,
-      "sha256": "b9895d250a265f9f8c015b9404f81e2360f9b91c9eb15d618124738f96c889f7",
+      "size": 5170713,
+      "sha256": "352165de6c1908b41374d3f26ce68d1409cdd008b800cd24df4d7ae5edd6f8ac",
       "colors": {
-        "realme_gt8pro_blue": {
-          "file": "realme_gt8pro_blue.png",
-          "x": 478,
-          "y": 202,
-          "w": 1803,
-          "h": 3920,
-          "r": 212
-        },
         "realme_gt8pro_white": {
           "file": "realme_gt8pro_white.png",
-          "x": 478,
-          "y": 202,
-          "w": 1803,
-          "h": 3920,
-          "r": 212
+          "x": 587,
+          "y": 199,
+          "w": 1802,
+          "h": 3914,
+          "r": 208
+        },
+        "realme_gt8pro_blue": {
+          "file": "realme_gt8pro_blue.png",
+          "x": 587,
+          "y": 199,
+          "w": 1802,
+          "h": 3914,
+          "r": 208
         },
         "realme_gt8pro_green": {
           "file": "realme_gt8pro_green.png",
-          "x": 478,
-          "y": 202,
-          "w": 1803,
-          "h": 3920,
-          "r": 212
+          "x": 587,
+          "y": 199,
+          "w": 1802,
+          "h": 3914,
+          "r": 208
         },
         "realme_gt8pro_amg": {
           "file": "realme_gt8pro_amg.png",
-          "x": 478,
-          "y": 202,
-          "w": 1803,
-          "h": 3920,
-          "r": 212
+          "x": 587,
+          "y": 199,
+          "w": 1802,
+          "h": 3914,
+          "r": 208
         }
       }
     },
@@ -878,7 +878,7 @@
           "x": 450,
           "y": 348,
           "w": 1804,
-          "h": 3908,
+          "h": 3906,
           "r": 8
         },
         "samsung_s24u_tichuan": {
@@ -886,12 +886,12 @@
           "x": 450,
           "y": 348,
           "w": 1804,
-          "h": 3908,
+          "h": 3906,
           "r": 8
         },
         "samsung_s24u_timu": {
           "file": "samsung_s24u_timu.png",
-          "x": 450,
+          "x": 452,
           "y": 348,
           "w": 1804,
           "h": 3908,
@@ -899,7 +899,7 @@
         },
         "samsung_s24u_tihui": {
           "file": "samsung_s24u_tihui.png",
-          "x": 450,
+          "x": 452,
           "y": 348,
           "w": 1804,
           "h": 3908,
@@ -918,7 +918,7 @@
           "x": 450,
           "y": 348,
           "w": 1804,
-          "h": 3908,
+          "h": 3906,
           "r": 8
         },
         "samsung_s24u_tihei": {
@@ -1060,31 +1060,31 @@
         "vivo_vivox100_v1": {
           "file": "vivo_vivox100_v1.png",
           "x": 422,
-          "y": 240,
-          "w": 1838,
+          "y": 241,
+          "w": 1839,
           "h": 4085,
           "r": 94
         },
         "vivo_vivox100_v0": {
           "file": "vivo_vivox100_v0.png",
           "x": 422,
-          "y": 240,
-          "w": 1838,
+          "y": 241,
+          "w": 1839,
           "h": 4085,
-          "r": 94
+          "r": 80
         },
         "vivo_vivox100_v2": {
           "file": "vivo_vivox100_v2.png",
-          "x": 422,
-          "y": 240,
+          "x": 420,
+          "y": 236,
           "w": 1838,
-          "h": 4085,
-          "r": 94
+          "h": 4090,
+          "r": 93
         },
         "vivo_vivox100_v3": {
           "file": "vivo_vivox100_v3.png",
           "x": 422,
-          "y": 240,
+          "y": 238,
           "w": 1838,
           "h": 4085,
           "r": 94
@@ -1102,7 +1102,7 @@
           "x": 339,
           "y": 160,
           "w": 1805,
-          "h": 3907,
+          "h": 3912,
           "r": 198
         },
         "vivo_vivox200promini_v4": {
@@ -1110,29 +1110,29 @@
           "x": 339,
           "y": 160,
           "w": 1805,
-          "h": 3907,
+          "h": 3912,
           "r": 198
         },
         "vivo_vivox200promini_v5": {
           "file": "vivo_vivox200promini_v5.png",
-          "x": 339,
-          "y": 160,
+          "x": 388,
+          "y": 243,
           "w": 1805,
-          "h": 3907,
-          "r": 198
+          "h": 3902,
+          "r": 206
         },
         "vivo_vivox200promini_v8": {
           "file": "vivo_vivox200promini_v8.png",
-          "x": 339,
+          "x": 342,
           "y": 160,
-          "w": 1805,
+          "w": 1804,
           "h": 3907,
-          "r": 198
+          "r": 196
         },
         "vivo_vivox200promini_v7": {
           "file": "vivo_vivox200promini_v7.png",
           "x": 339,
-          "y": 160,
+          "y": 162,
           "w": 1805,
           "h": 3907,
           "r": 198
@@ -1179,10 +1179,10 @@
         },
         "vivo_vivox300_v9": {
           "file": "vivo_vivox300_v9.png",
-          "x": 396,
-          "y": 263,
+          "x": 390,
+          "y": 262,
           "w": 1805,
-          "h": 3908,
+          "h": 3903,
           "r": 191
         }
       }
@@ -1195,35 +1195,35 @@
       "colors": {
         "vivo_vivox300pro_v15": {
           "file": "vivo_vivox300pro_v15.png",
-          "x": 455,
-          "y": 332,
+          "x": 514,
+          "y": 402,
           "w": 1805,
-          "h": 3954,
-          "r": 198
+          "h": 4001,
+          "r": 204
         },
         "vivo_vivox300pro_v17": {
           "file": "vivo_vivox300pro_v17.png",
-          "x": 455,
-          "y": 332,
+          "x": 396,
+          "y": 263,
           "w": 1805,
-          "h": 3954,
-          "r": 198
+          "h": 3908,
+          "r": 191
         },
         "vivo_vivox300pro_v14": {
           "file": "vivo_vivox300pro_v14.png",
-          "x": 455,
-          "y": 332,
+          "x": 514,
+          "y": 402,
           "w": 1805,
-          "h": 3954,
-          "r": 198
+          "h": 4001,
+          "r": 204
         },
         "vivo_vivox300pro_v16": {
           "file": "vivo_vivox300pro_v16.png",
-          "x": 455,
-          "y": 332,
+          "x": 396,
+          "y": 263,
           "w": 1805,
-          "h": 3954,
-          "r": 198
+          "h": 3908,
+          "r": 191
         }
       }
     },
@@ -1244,10 +1244,10 @@
         "vivo_vivox300ultra_v18": {
           "file": "vivo_vivox300ultra_v18.png",
           "x": 420,
-          "y": 270,
+          "y": 267,
           "w": 1804,
-          "h": 3963,
-          "r": 133
+          "h": 3964,
+          "r": 134
         },
         "vivo_vivox300ultra_v20": {
           "file": "vivo_vivox300ultra_v20.png",
@@ -1291,11 +1291,11 @@
         },
         "vivo_vivox500_v22": {
           "file": "vivo_vivox500_v22.png",
-          "x": 373,
+          "x": 371,
           "y": 217,
-          "w": 1805,
+          "w": 1804,
           "h": 3920,
-          "r": 277
+          "r": 274
         }
       }
     },
@@ -1327,23 +1327,231 @@
           "y": 201,
           "w": 1804,
           "h": 3967,
-          "r": 189
+          "r": 188
         },
         "iqoo16_saidao": {
           "file": "iqoo16_saidao.png",
-          "x": 250,
+          "x": 252,
           "y": 201,
-          "w": 1804,
+          "w": 1805,
           "h": 3967,
-          "r": 189
+          "r": 194
         },
         "iqoo16_zhuguang": {
           "file": "iqoo16_zhuguang.png",
           "x": 250,
-          "y": 201,
+          "y": 198,
           "w": 1804,
-          "h": 3967,
+          "h": 3973,
           "r": 189
+        }
+      }
+    },
+    "honor_magic8proair": {
+      "name": "荣耀 Magic8 Pro Air",
+      "zip": "honor_magic8proair.zip",
+      "size": 2336467,
+      "sha256": "e70edf6a54e46a8216ebea077319cc3919f1f0745fc1980f6f54a8415645ccd7",
+      "colors": {
+        "honor_magic8proair_c1": {
+          "file": "honor_magic8proair_c1.png",
+          "x": 175,
+          "y": 168,
+          "w": 1231,
+          "h": 2671,
+          "r": 141
+        },
+        "honor_magic8proair_c2": {
+          "file": "honor_magic8proair_c2.png",
+          "x": 175,
+          "y": 165,
+          "w": 1231,
+          "h": 2670,
+          "r": 140
+        },
+        "honor_magic8proair_c3": {
+          "file": "honor_magic8proair_c3.png",
+          "x": 175,
+          "y": 168,
+          "w": 1231,
+          "h": 2667,
+          "r": 140
+        },
+        "honor_magic8proair_c4": {
+          "file": "honor_magic8proair_c4.png",
+          "x": 175,
+          "y": 167,
+          "w": 1231,
+          "h": 2670,
+          "r": 140
+        }
+      }
+    },
+    "honor_magic8rsr": {
+      "name": "荣耀 Magic8 RSR 保时捷设计",
+      "zip": "honor_magic8rsr.zip",
+      "size": 1328926,
+      "sha256": "28db9a9fe1d52299e8c622e0cefb621976d758fd8d1865c65d285de3e7fa16e9",
+      "colors": {
+        "honor_magic8rsr_c1": {
+          "file": "honor_magic8rsr_c1.png",
+          "x": 189,
+          "y": 163,
+          "w": 1201,
+          "h": 2674,
+          "r": 141
+        },
+        "honor_magic8rsr_c2": {
+          "file": "honor_magic8rsr_c2.png",
+          "x": 189,
+          "y": 163,
+          "w": 1201,
+          "h": 2674,
+          "r": 141
+        }
+      }
+    },
+    "redmi_k70": {
+      "name": "REDMI K70",
+      "zip": "redmi_k70.zip",
+      "size": 7845146,
+      "sha256": "2fd77ea32804d4f3e819fbd1766e6421034c33a7ea7b5222533a74c0d881938a",
+      "colors": {
+        "redmi_k70_c1": {
+          "file": "redmi_k70_c1.png",
+          "x": 260,
+          "y": 123,
+          "w": 1233,
+          "h": 2743,
+          "r": 100
+        },
+        "redmi_k70_c2": {
+          "file": "redmi_k70_c2.png",
+          "x": 260,
+          "y": 123,
+          "w": 1233,
+          "h": 2743,
+          "r": 100
+        },
+        "redmi_k70_c3": {
+          "file": "redmi_k70_c3.png",
+          "x": 260,
+          "y": 149,
+          "w": 1120,
+          "h": 2488,
+          "r": 78
+        },
+        "redmi_k70_c4": {
+          "file": "redmi_k70_c4.png",
+          "x": 904,
+          "y": 65,
+          "w": 1120,
+          "h": 2488,
+          "r": 78
+        },
+        "redmi_k70_c5": {
+          "file": "redmi_k70_c5.png",
+          "x": 903,
+          "y": 65,
+          "w": 1120,
+          "h": 2488,
+          "r": 78
+        },
+        "redmi_k70_c6": {
+          "file": "redmi_k70_c6.png",
+          "x": 260,
+          "y": 149,
+          "w": 1120,
+          "h": 2488,
+          "r": 78
+        }
+      }
+    },
+    "xiaomi_15pro": {
+      "name": "小米 15 Pro",
+      "zip": "xiaomi_15pro.zip",
+      "size": 1159678,
+      "sha256": "897c7b9212c0a80fd6249b0a8c8086a5c8b897b8e439fa71727b3ebe80ecf214",
+      "colors": {
+        "xiaomi_15pro_c1": {
+          "file": "xiaomi_15pro_c1.png",
+          "x": 226,
+          "y": 146,
+          "w": 930,
+          "h": 2066,
+          "r": 72
+        },
+        "xiaomi_15pro_c2": {
+          "file": "xiaomi_15pro_c2.png",
+          "x": 213,
+          "y": 125,
+          "w": 930,
+          "h": 2066,
+          "r": 72
+        },
+        "xiaomi_15pro_c3": {
+          "file": "xiaomi_15pro_c3.png",
+          "x": 249,
+          "y": 185,
+          "w": 930,
+          "h": 2066,
+          "r": 72
+        },
+        "xiaomi_15pro_c4": {
+          "file": "xiaomi_15pro_c4.png",
+          "x": 258,
+          "y": 202,
+          "w": 930,
+          "h": 2066,
+          "r": 72
+        }
+      }
+    },
+    "xiaomi_15ultra": {
+      "name": "小米 15 Ultra",
+      "zip": "xiaomi_15ultra.zip",
+      "size": 299805,
+      "sha256": "28bc715be91134552c4a2f10347c384489672cdefdbf9cb30d188f307e0452e2",
+      "colors": {
+        "xiaomi_15ultra_c1": {
+          "file": "xiaomi_15ultra_c1.png",
+          "x": 232,
+          "y": 163,
+          "w": 934,
+          "h": 2062,
+          "r": 79
+        }
+      }
+    },
+    "xiaomi_17ultra": {
+      "name": "小米 17 Ultra 徕卡版",
+      "zip": "xiaomi_17ultra.zip",
+      "size": 909375,
+      "sha256": "8461675aff69d6bdf0b466766eeec0bf1b21a97032a7670cd6cc23b6f4aa3cf1",
+      "colors": {
+        "xiaomi_17ultra_c1": {
+          "file": "xiaomi_17ultra_c1.png",
+          "x": 144,
+          "y": 131,
+          "w": 704,
+          "h": 1537,
+          "r": 84
+        },
+        "xiaomi_17ultra_c2": {
+          "file": "xiaomi_17ultra_c2.png",
+          "x": 142,
+          "y": 129,
+          "w": 708,
+          "h": 1544,
+          "r": 86
+        },
+        "xiaomi_17ultra_c3": {
+          "file": "xiaomi_17ultra_c3.png",
+          "x": 149,
+          "y": 138,
+          "w": 697,
+          "h": 1527,
+          "r": 82
         }
       }
     }

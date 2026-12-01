@@ -25,6 +25,7 @@ import '../services/app_settings.dart';
 import '../services/composer.dart';
 
 import '../services/app_log.dart';
+import '../services/hd_templates.dart';
 
 import '../services/longshot_composer.dart';
 import '../services/motion_photo_exporter.dart';
@@ -34,6 +35,7 @@ import '../services/export_store.dart';
 import '../services/video_info.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/screen_hole_clipper.dart';
+import '../widgets/main_shell.dart' show gContentFit;
 import 'library_screen.dart';
 
 /// isolate 内旋转壳图（decode → 逆时针 90° → encode），返回空字节表示失败
@@ -63,6 +65,9 @@ enum ComposeMode {
 }
 
 /// 制作台：选视频 → 预览 → 导出带壳视频/截图
+/// 模糊滑杆是否正在拖动（全局，避免长截图每帧重算）
+bool gBlurDragging = false;
+
 class ComposeScreen extends StatefulWidget {
   final ShellTemplate template;
   /// true = 图片创作（单帧图片合成，无截图按钮）；false = 视频合成台
@@ -1134,6 +1139,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       bgBlurOn.toString(),
       bgBlurSigma.toStringAsFixed(1),
     ].join('|');
+    // 模糊滑杆拖动中：直接复用上一次结果，避免每帧触发一次完整合成（会卡死）
+    if (gBlurDragging && _longFuture != null) return _longFuture!;
     if (_longFuture == null || key != _longKey) {
       _longKey = key;
       _longFuture = LongshotComposer.compose(
@@ -1143,7 +1150,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgColor: bgColor.toARGB32(),
         bgMirror: _bgMirror,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         shellRatio: 0.8,
       );
     }
@@ -1228,7 +1235,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgColor: bgColor.toARGB32(),
         bgMirror: _bgMirror,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         shellRatio: 0.8,
       );
       final outDir = await getApplicationDocumentsDirectory();
@@ -1275,6 +1282,12 @@ class _ComposeScreenState extends State<ComposeScreen>
       final list = await TemplateStore().load();
       final m = <String, String>{};
       for (final v in _colorVariants) {
+        // 按需下载的高清模板优先（否则切色 path 为 null）
+        final hd = HdTemplates.casePathOf(v.templateId);
+        if (hd != null) {
+          m[v.templateId] = hd;
+          continue;
+        }
         for (final e in list) {
           if (e.id == v.templateId) m[v.templateId] = e.casePath;
         }
@@ -1292,6 +1305,7 @@ class _ComposeScreenState extends State<ComposeScreen>
       await _loadColorPaths();
       path = _colorPaths[v.templateId];
     }
+    path ??= HdTemplates.casePathOf(v.templateId);
     if (path == null) {
       try {
         final list = await TemplateStore().load();
@@ -2040,11 +2054,14 @@ class _ComposeScreenState extends State<ComposeScreen>
       inner = _buildBgImage(img);
     }
     if (!bgBlurOn || bgBlurSigma <= 0) return inner;
+    // sigma 上限 24（原 40）：核太大在长截图上会拖垮 GPU
+    final sigma = (bgBlurSigma * 0.6).clamp(0.0, 60.0);
     // 模糊时整体放大 8%：模糊的半透明边缘移到画布外，避免白边/高光
-    return ImageFiltered(
-      imageFilter: ui.ImageFilter.blur(
-          sigmaX: bgBlurSigma, sigmaY: bgBlurSigma),
-      child: Transform.scale(scale: 1.08, child: inner),
+    return RepaintBoundary(
+      child: ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+        child: Transform.scale(scale: 1.08, child: inner),
+      ),
     );
   }
 
@@ -2260,7 +2277,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         landscape: _landscape,
         bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
         bgScale: bgBlurOn && bgBlurSigma > 0
             ? math.max(bgImageScale, 1.08)
@@ -2269,7 +2286,8 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgDy: bgImageDy,
         ratio: _ratio,
         canvasRatio: _canvasRatio,
-      );
+            contentStretch: gContentFit.value == 'stretch',
+          );
 
       final now = DateTime.now();
       await store.add(ExportItem(
@@ -2338,7 +2356,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgColor: bgColor.toARGB32(),
         bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
         bgScale: bgBlurOn && bgBlurSigma > 0
             ? math.max(bgImageScale, 1.08)
@@ -2432,10 +2450,17 @@ class _ComposeScreenState extends State<ComposeScreen>
           contentPath: _videoPath,
           outputPath: out,
           isVideo: true,
+          contentStretch: gContentFit.value == 'stretch',
+          // 裁剪台选定的片段区间
+          trimStartSec: _liveTrim?.startSec ?? 0,
+          trimDurationSec: _liveTrim == null
+              ? 0
+              : ((_liveTrim!.endMs - _liveTrim!.startMs) / 1000)
+                  .clamp(0.0, 600.0),
           bgColor: bgColor.toARGB32(),
           bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
           // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
         bgScale: bgBlurOn && bgBlurSigma > 0
             ? math.max(bgImageScale, 1.08)
@@ -2472,11 +2497,18 @@ class _ComposeScreenState extends State<ComposeScreen>
           videoPath: _videoPath!,
           info: _info!,
           outputPath: out,
+          contentStretch: gContentFit.value == 'stretch',
+          // 裁剪台选定的片段区间（否则会导出整段原始视频）
+          trimStartSec: _liveTrim?.startSec ?? 0,
+          trimDurationSec: _liveTrim == null
+              ? 0
+              : ((_liveTrim!.endMs - _liveTrim!.startMs) / 1000)
+                  .clamp(0.0, 600.0),
           hardware: _hardware,
           landscape: _landscape,
         bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
         bgScale: bgBlurOn && bgBlurSigma > 0
             ? math.max(bgImageScale, 1.08)
@@ -2513,7 +2545,13 @@ class _ComposeScreenState extends State<ComposeScreen>
         _progressText = '正在抽取封面帧…';
       });
       final cover = p.join(dir, '${stem}_cover.jpg');
-      await Composer.extractFrame(videoPath: out, outputPath: cover);
+      // 封面帧取用户选定的那一帧（时间相对成片，要减去裁剪起点）
+      final coverAt = _liveTrim == null
+          ? 0.0
+          : ((_liveTrim!.coverMs - _liveTrim!.startMs) / 1000)
+              .clamp(0.0, 590.0);
+      await Composer.extractFrame(
+          videoPath: out, outputPath: cover, atSecond: coverAt);
 
       // 打包动态照片（OPPO 变体）
       if (!mounted) return;
@@ -2602,7 +2640,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         landscape: _landscape,
         bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
         bgBlur: bgBlurOn,
-        bgBlurSigma: bgBlurSigma,
+        bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
         bgScale: bgBlurOn && bgBlurSigma > 0
             ? math.max(bgImageScale, 1.08)
