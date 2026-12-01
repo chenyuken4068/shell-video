@@ -74,7 +74,14 @@ const _kModels = <_Model>[
 
   // 常用
 
-  _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14', isCommon: true),
+  _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
+  _Model(brand: '小米', series: '数字系列', model: '14 Pro', templateId: ''),
+  _Model(brand: '小米', series: '数字系列', model: '15', templateId: ''),
+  _Model(brand: '小米', series: '数字系列', model: '15 Pro', displayName: '小米 15 Pro', templateId: 'builtin_xiaomi_15pro_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '15 Ultra', displayName: '小米 15 Ultra', templateId: 'builtin_xiaomi_15ultra_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
+  _Model(brand: '小米', series: '数字系列', model: '17 Ultra', displayName: '小米 17 Ultra', templateId: 'builtin_xiaomi_17_ultra'),
+  _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
 
   _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 60', isCommon: true),
 
@@ -92,18 +99,11 @@ const _kModels = <_Model>[
 
   // 小米（含内置模板）
 
-  _Model(brand: '小米', series: '数字系列', model: '17 Ultra', displayName: '小米 17 Ultra', templateId: 'builtin_xiaomi_17_ultra'),
 
-  _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
 
-  _Model(brand: '小米', series: '数字系列', model: '15 Pro'),
 
-  _Model(brand: '小米', series: '数字系列', model: '15'),
 
-  _Model(brand: '小米', series: '数字系列', model: '14 Pro'),
 
-  _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
-  // 红米（REDMI，独立分组）
 
   _Model(brand: 'OPPO', series: 'Find 系列', model: 'Find X10 Pro Max', displayName: 'OPPO Find X10 Pro Max', templateId: 'builtin_oppo_findx10promax_moonwhite'),
     _Model(brand: 'OPPO', series: 'Find 系列', model: 'Find X9S Pro', displayName: 'OPPO Find X9S Pro', templateId: 'builtin_oppo_findx9spro_freewhite'),
@@ -159,6 +159,8 @@ _Model(brand: 'iQOO', series: 'Neo 系列', model: 'iQOO Neo11', displayName: 'i
   _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic9 Pro Max', displayName: '荣耀 Magic9 Pro Max', templateId: 'builtin_honor_magic9pm_yinyan'),
 _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic9 超能版', displayName: '荣耀 Magic9 超能版', templateId: 'builtin_honor_magic9x_kaichang'),
 _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic9', displayName: '荣耀 Magic9', templateId: 'builtin_honor_magic9_kaichang'),
+  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 Pro Air', displayName: '荣耀 Magic8 Pro Air', templateId: 'builtin_honor_magic8proair_c1'),
+  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 RSR 保时捷设计', displayName: '荣耀 Magic8 RSR 保时捷设计', templateId: 'builtin_honor_magic8rsr_c1'),
 _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 Pro', displayName: '荣耀 Magic8 Pro', templateId: 'builtin_honor_magic8p_xuebai'),
 _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8', displayName: '荣耀 Magic8', templateId: 'builtin_honor_magic8_xuebai'),
 _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic7 Pro'),
@@ -168,7 +170,9 @@ _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic7 Pro'),
   _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic6 Pro'),
 
   _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic6'),
-  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 Pro Air', displayName: '荣耀 Magic8 Pro Air', templateId: 'builtin_honor_magic8proair_c1'),  _Model(brand: '荣耀', series: 'Magic 系列', model: 'Magic8 RSR 保时捷设计', displayName: '荣耀 Magic8 RSR 保时捷设计', templateId: 'builtin_honor_magic8rsr_c1'),
+  // 红米（REDMI，独立分组）
+  _Model(brand: '红米', series: 'K 系列', model: 'K70', displayName: 'REDMI K70', templateId: 'builtin_redmi_k70_c1'),
+
 ];
 
 /// 模板库二级页：品牌分类 + 机型列表
@@ -220,6 +224,7 @@ class _TplLibraryScreenState extends State<TplLibraryScreen> {
   static const _defaultChips = [
     '自制',
     '小米',
+    '红米',
     '常用',
     '华为',
 
