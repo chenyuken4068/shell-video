@@ -14,10 +14,7 @@ class MotionDiag {
   /// 允许的视频编码（Google Motion Photo 1.0 只允许这三种）
   static const allowedCodecs = {'avc1', 'hvc1', 'hev1', 'av01'};
 
-  /// 解析期间发现 avcC level=0（严格解码器可能拒绝）
-  static bool _warnLevel = false;
-
-  static Future<String> run(String path, {String extra = ''}) async {
+    static Future<String> run(String path, {String extra = ''}) async {
     final f = File(path);
     if (!await f.exists()) return '文件不存在: $path';
     final data = await f.readAsBytes();
@@ -25,8 +22,7 @@ class MotionDiag {
   }
 
   static String analyzeBytes(Uint8List data, {String path = '', String extra = ''}) {
-    _warnLevel = false;
-    final size = data.length;
+        final size = data.length;
     final b = StringBuffer();
     final ok = <String>[];
     final bad = <String>[];
@@ -46,8 +42,7 @@ class MotionDiag {
     b.writeln();
     b.writeln('=== ① JPEG 段结构 ===');
     final segs = <String>[];
-    int? primaryEoi; // 主图 JPEG 结束位置（EOI 之后）
-    var i = 2;
+        var i = 2;
     var primaryEnd = -1;
     while (i + 4 <= size) {
       if (data[i] != 0xFF) break;
@@ -359,7 +354,7 @@ class MotionDiag {
                   lines.add('      avcC version=$ver '
                       'profile=$prof(${profName[prof] ?? "?"}) '
                       'compat=$compat level=$lvl($lvlName)');
-                  if (lvl == 0) _warnLevel = true;
+                  if (lvl == 0) lines.add('      警告: avcC level=0，严格解码器可能拒绝');
                 }
               }
             }

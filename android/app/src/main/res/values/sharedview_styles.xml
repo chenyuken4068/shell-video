@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sharedview_background">#F4F5F7</color>
+    <!-- SharedView Kit 目标页：使用与应用一致的浅色底，避免转场过程中白屏闪动 -->
+    <style name="SharedViewTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/sharedview_background</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

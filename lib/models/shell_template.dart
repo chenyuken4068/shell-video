@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 /// 手机壳模板：壳图 + 屏幕区域参数
 class ShellTemplate {
   final String id;
@@ -9,7 +10,8 @@ class ShellTemplate {
   final int screenY;
   final int screenW;
   final int screenH;
-  final int cornerR; // 屏幕圆角半径
+  final int cornerR; // 屏幕圆角半径（左/统一）
+  final int cornerR2; // 右侧圆角（D 型屏；0 = 同 cornerR）
   final bool builtIn;
   /// true = 全透明模板（屏幕区域透明，无需抠图，可带背景）
   final bool isTransparent;
@@ -25,6 +27,7 @@ class ShellTemplate {
     required this.screenW,
     required this.screenH,
     required this.cornerR,
+    this.cornerR2 = 0,
     this.builtIn = false,
     this.isTransparent = false,
   });
@@ -39,6 +42,7 @@ class ShellTemplate {
     int? screenW,
     int? screenH,
     int? cornerR,
+    int? cornerR2,
     bool? isTransparent,
   }) {
     return ShellTemplate(
@@ -52,10 +56,22 @@ class ShellTemplate {
       screenW: screenW ?? this.screenW,
       screenH: screenH ?? this.screenH,
       cornerR: cornerR ?? this.cornerR,
+      cornerR2: cornerR2 ?? this.cornerR2,
       builtIn: builtIn,
       isTransparent: isTransparent ?? this.isTransparent,
     );
   }
+
+  /// 右侧圆角：没单独给（D 型屏）时沿用 cornerR
+  int get rightCornerR => cornerR2 > 0 ? cornerR2 : cornerR;
+
+  /// 预览用：左边 cornerR，右边 rightCornerR（乘以缩放 k）
+  BorderRadius cornerBR(double k) => BorderRadius.only(
+        topLeft: Radius.circular(cornerR * k),
+        bottomLeft: Radius.circular(cornerR * k),
+        topRight: Radius.circular(rightCornerR * k),
+        bottomRight: Radius.circular(rightCornerR * k),
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -68,6 +84,7 @@ class ShellTemplate {
         'screenW': screenW,
         'screenH': screenH,
         'cornerR': cornerR,
+        'cornerR2': cornerR2,
         'builtIn': builtIn,
         'isTransparent': isTransparent,
       };
@@ -84,6 +101,7 @@ class ShellTemplate {
       screenW: (json['screenW'] as num).toInt(),
       screenH: (json['screenH'] as num).toInt(),
       cornerR: (json['cornerR'] as num).toInt(),
+      cornerR2: (json['cornerR2'] as num?)?.toInt() ?? 0,
       builtIn: json['builtIn'] as bool? ?? false,
       isTransparent: json['isTransparent'] as bool? ?? false,
     );
@@ -92,6 +110,17 @@ class ShellTemplate {
   String describe() {
     return '屏幕区域 x=$screenX y=$screenY ${screenW}x$screenH 圆角R=$cornerR';
   }
+
+  /// 竖版壳图逆时针旋转 90° 后同步变换屏幕框。
+  ShellTemplate rotatedCounterClockwise(String rotatedPath) => copyWith(
+        casePath: rotatedPath,
+        caseWidth: caseHeight,
+        caseHeight: caseWidth,
+        screenX: screenY,
+        screenY: caseWidth - screenX - screenW,
+        screenW: screenH,
+        screenH: screenW,
+      );
 
   /// 复制一份模板，只替换壳图路径（多颜色切换用）
   ShellTemplate withCasePath(String path) => ShellTemplate(

@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 
 import 'dart:io';
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -17,14 +18,15 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/shell_template.dart';
 
-import '../services/app_settings.dart';
 
 import '../services/template_pack.dart';
 
 import '../services/template_colors.dart';
 import '../services/hd_templates.dart';
 import '../services/template_store.dart';
+import '../services/shared_view.dart';
 
+import '../widgets/anchored_glass_menu.dart';
 import '../widgets/main_shell.dart' show gTplGroups, gTplHidden;
 import '../widgets/group_bar.dart';
 
@@ -82,14 +84,13 @@ const _kModels = <_Model>[
   _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
   _Model(brand: '小米', series: '数字系列', model: '17 Ultra', displayName: '小米 17 Ultra', templateId: 'builtin_xiaomi_17_ultra'),
   _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '18 Fold', displayName: '小米 18 Fold', templateId: 'builtin_xiaomi_18fold_c1'),
 
   _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 60', isCommon: true),
 
   // 华为（含内置模板）
 
-  _Model(brand: '华为', series: 'Pura 系列', model: 'Pura 90 Pro Max', displayName: '华为 Pura 90 Pro Max', templateId: 'builtin_huawei_pura90_promax'),
-
-  _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 90'),
+    _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 90'),
 
   _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 80'),
 
@@ -304,6 +305,8 @@ List<String> get _chips {
 
     HdTemplates.tick.addListener(_onHdTick);
 
+    SharedViewBridge.warmUp();
+
     HdTemplates.init();
 
     _load();
@@ -420,46 +423,64 @@ List<String> get _chips {
 
   /// 所有打开模板的入口都必须走这里，避免某个分组里点进去跑错台子。
 
-  void _pushCompose(ShellTemplate t) {
+  /// 模板卡片专属 RepaintBoundary key（用于 SharedView 截图）
+  final Map<String, GlobalKey> _cardKeys = {};
+  bool _sharedViewBusy = false;
 
-    Navigator.push(
+  GlobalKey _cardKey(String id) => _cardKeys.putIfAbsent(id, () => GlobalKey());
 
-      context,
-
-      MaterialPageRoute(
-
-        builder: (_) => t.isTransparent
-
-            ? ComposeScreen(
-                    template: t,
-                    imageMode: widget.imageMode,
-                    mode: widget.liveMode
-                        ? ComposeMode.live
-                        : widget.imageMode
-                            ? ComposeMode.transparentImage
-                            : ComposeMode.transparentVideo,
-                  )
-
-            : ComposeScreen(
-              template: t,
-              imageMode: widget.imageMode,
-              mode: widget.liveMode
-                  ? ComposeMode.live
-                  : widget.imageMode
-                      ? ComposeMode.image
-                      : ComposeMode.video,
-            ),
-
-      ),
-
-    );
-
+  ComposeMode _composeModeFor(ShellTemplate t) {
+    if (widget.liveMode) return ComposeMode.live;
+    if (widget.imageMode) {
+      return t.isTransparent
+          ? ComposeMode.transparentImage
+          : ComposeMode.image;
+    }
+    return t.isTransparent ? ComposeMode.transparentVideo : ComposeMode.video;
   }
 
-  void _openCustom(ShellTemplate t) {
+  void _pushCompose(ShellTemplate t) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ComposeScreen(
+          template: t,
+          imageMode: widget.imageMode,
+          mode: _composeModeFor(t),
+        ),
+      ),
+    );
+  }
 
-    _pushCompose(t);
+  /// 优先走金标联盟 SharedView Kit 一镜到底；不支持/失败时回退普通 push。
+  Future<void> _pushComposeShared(ShellTemplate t, GlobalKey anchorKey) async {
+    if (_sharedViewBusy) return;
+    if (!SharedViewBridge.isSupportedSync) {
+      _pushCompose(t);
+      return;
+    }
+    _sharedViewBusy = true;
+    try {
+      final mode = _composeModeFor(t);
+      final payload = jsonEncode({
+        'template': t.toJson(),
+        'imageMode': widget.imageMode,
+        'mode': mode.name,
+      });
+      final ok = await SharedViewBridge.openFromAnchor(
+        anchorKey: anchorKey,
+        kind: 'compose',
+        payload: payload,
+        radiusLogical: 16,
+      );
+      if (!ok && mounted) _pushCompose(t);
+    } finally {
+      _sharedViewBusy = false;
+    }
+  }
 
+  void _openCustom(ShellTemplate t, GlobalKey anchorKey) {
+    _pushComposeShared(t, anchorKey);
   }
 
   bool _isBuiltIn(_Model m) {
@@ -472,12 +493,24 @@ List<String> get _chips {
 
   ShellTemplate? _templateOf(_Model m) {
     if (m.templateId == null) return null;
+    // 品牌分组的官方模板屏幕区均为透明挖孔：统一按透明模板处理，保留背景能力
     // 已下载高清 → 优先用高清壳图 + 高清屏幕框
     final hd = HdTemplates.buildTemplate(m.templateId, m.fullName);
-    if (hd != null) return hd;
+    ShellTemplate? stored;
     for (final t in _templates) {
-      if (t.id == m.templateId) return t;
+      if (t.id == m.templateId) {
+        stored = t;
+        break;
+      }
     }
+    if (hd != null) {
+      // 官方模板「重新标定」后会以同一 id 写回存储，壳图路径与高清壳图一致 → 用改过的标定参数
+      if (stored != null && stored.casePath == hd.casePath) {
+        return stored.copyWith(isTransparent: true);
+      }
+      return hd.copyWith(isTransparent: true);
+    }
+    if (stored != null) return stored.copyWith(isTransparent: true);
     return null;
   }
 
@@ -531,13 +564,13 @@ List<String> get _chips {
   }
 
 
-  void _open(_Model m) {
+  void _open(_Model m, GlobalKey anchorKey) {
 
     final t = _templateOf(m);
 
     if (t != null) {
 
-      _pushCompose(t);
+      _pushComposeShared(t, anchorKey);
 
       return;
 
@@ -557,206 +590,131 @@ List<String> get _chips {
 
   }
 
-  /// 长按模板卡：可删除，也可切换「透明模板」标记（老模板归位用），两者共存
-
-  Future<void> _showTemplateMenu(ShellTemplate t) async {
-
-    final act = await showDialog<String>(
-
-      context: context,
-
-      builder: (ctx) => AlertDialog(
-
-        title: Text(t.name),
-
-        contentPadding: const EdgeInsets.only(top: 6),
-
-        content: Column(
-
-          mainAxisSize: MainAxisSize.min,
-
-          children: [
-
-            ListTile(
-
-              leading: Icon(
-
-                t.isTransparent
-
-                    ? Icons.layers_outlined
-
-                    : Icons.layers_clear_outlined,
-
-                color: AppColors.accent,
-
-              ),
-
-              title: Text(t.isTransparent ? '取消透明标记' : '标记为透明模板'),
-
-              subtitle: Text(
-
-                t.isTransparent ? '移回「自制抠图」' : '移入「自制透明」，可用背景融合',
-
-                style: const TextStyle(fontSize: 11.5),
-
-              ),
-
-              onTap: () => Navigator.pop(ctx, 'toggle'),
-
-            ),
-
-            ListTile(
-
-              leading: const Icon(Icons.tune, color: AppColors.accent),
-
-              title: const Text('重新标定'),
-
-              subtitle: const Text(
-
-                '改标定框或改名字（内置模板也可改）',
-
-                style: TextStyle(fontSize: 11.5),
-
-              ),
-
-              onTap: () => Navigator.pop(ctx, 'recalib'),
-
-            ),
-
-            ListTile(
-
-              leading: const Icon(Icons.ios_share, color: AppColors.accent),
-
-              title: const Text('导出并分享'),
-
-              subtitle: const Text(
-
-                '生成 .zip 模板文件，发给别人导入',
-
-                style: TextStyle(fontSize: 11.5),
-
-              ),
-
-              onTap: () => Navigator.pop(ctx, 'share'),
-
-            ),
-
-            ListTile(
-
-              leading: const Icon(Icons.save_alt, color: AppColors.accent),
-
-              title: const Text('保存模板到手机文件夹'),
-
-              subtitle: const Text(
-
-                '.zip 文件，自己留存或换个方式分享',
-
-                style: TextStyle(fontSize: 11.5),
-
-              ),
-
-              onTap: () => Navigator.pop(ctx, 'savefile'),
-
-            ),
-
-            if (!t.builtIn)
-
-              ListTile(
-
-                leading: const Icon(Icons.delete_outline, color: Color(0xFFFF3B30)),
-
-                title: const Text('删除模板', style: TextStyle(color: Color(0xFFFF3B30))),
-
-                onTap: () => Navigator.pop(ctx, 'delete'),
-
-              ),
-
-          ],
-
+  /// 自制模板卡「更多」菜单：以右上角三点按钮为锚点弹出玻璃卡片
+  Future<void> _showTemplateMenu(BuildContext anchorContext, ShellTemplate t) async {
+    await showAnchoredGlassMenu(
+      anchorContext: anchorContext,
+      items: [
+        AnchoredMenuItem(
+          icon: Icons.tune_rounded,
+          label: '重新标定',
+          onTap: () => _recalibTemplate(t),
         ),
-
-        actions: [
-
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
-
-        ],
-
-      ),
-
+        AnchoredMenuItem(
+          icon: t.isTransparent
+              ? Icons.layers_outlined
+              : Icons.layers_clear_outlined,
+          label: t.isTransparent ? '取消透明标记' : '标记为透明模板',
+          onTap: () => _toggleTemplateTransparent(t),
+        ),
+        AnchoredMenuItem(
+          icon: Icons.ios_share_rounded,
+          label: '导出并分享',
+          onTap: () => _shareTemplate(t),
+        ),
+        AnchoredMenuItem(
+          icon: Icons.save_alt_rounded,
+          label: '保存到手机文件夹',
+          onTap: () => _saveTemplateToFile(t),
+        ),
+        AnchoredMenuItem(
+          icon: Icons.delete_outline_rounded,
+          label: '删除模板',
+          destructive: true,
+          onTap: () => _deleteCustomTemplate(t),
+        ),
+      ],
     );
+  }
 
-    if (!mounted || act == null) return;
-
-    final store = widget.store ?? TemplateStore();
-
-    if (act == 'toggle') {
-
-      await store.updateParams(t.copyWith(isTransparent: !t.isTransparent));
-
-      if (!mounted) return;
-
-      _toast(t.isTransparent ? '已取消透明标记' : '已标记为透明模板');
-
-      await _load();
-
-    } else if (act == 'recalib') {
-
-      // 用现有标定框打开标定页（编辑模式），保存后即可用新逻辑重新计算
-
-      final saved = await Navigator.push<bool?>(
-
-        context,
-
-        MaterialPageRoute(
-
-          builder: (_) => CalibrateScreen(
-
-            imagePath: t.casePath,
-
-            imageWidth: t.caseWidth,
-
-            imageHeight: t.caseHeight,
-
-            transparentMode: t.isTransparent,
-
-            existing: t,
-
-          ),
-
+  /// 官方模板「更多」菜单：重新标定 / 导出分享 / 保存 / 删除（已下载的高清模板）
+  Future<void> _showModelTemplateMenu(
+    BuildContext anchorContext,
+    _Model m,
+    ShellTemplate t,
+  ) async {
+    final hdAvailable = HdTemplates.modelKeyOf(m.templateId) != null;
+    final hdDownloaded = HdTemplates.isDownloaded(m.templateId);
+    await showAnchoredGlassMenu(
+      anchorContext: anchorContext,
+      items: [
+        AnchoredMenuItem(
+          icon: Icons.tune_rounded,
+          label: '重新标定',
+          onTap: () => _recalibTemplate(t),
         ),
+        AnchoredMenuItem(
+          icon: Icons.ios_share_rounded,
+          label: '导出并分享',
+          onTap: () => _shareTemplate(t),
+        ),
+        AnchoredMenuItem(
+          icon: Icons.save_alt_rounded,
+          label: '保存到手机文件夹',
+          onTap: () => _saveTemplateToFile(t),
+        ),
+        if (hdAvailable && hdDownloaded)
+          AnchoredMenuItem(
+            icon: Icons.delete_outline_rounded,
+            label: '删除模板',
+            destructive: true,
+            onTap: () => _deleteHdTemplate(m, t),
+          ),
+      ],
+    );
+  }
 
-      );
-
-      if (!mounted) return;
-
-      if (saved == true) {
-
-        _toast('已更新「${t.name}」的标定');
-
-        await _load();
-
-      }
-
-    } else if (act == 'share') {
-
-      await _shareTemplate(t);
-
-    } else if (act == 'savefile') {
-
-      await _saveTemplateToFile(t);
-
-    } else if (act == 'delete') {
-
-      await store.delete(t.id);
-
-      if (!mounted) return;
-
-      _toast('已删除「${t.name}」');
-
+  Future<void> _recalibTemplate(ShellTemplate t) async {
+    // 用现有标定框打开标定页（编辑模式），保存后即可用新逻辑重新计算
+    final saved = await Navigator.push<bool?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CalibrateScreen(
+          imagePath: t.casePath,
+          imageWidth: t.caseWidth,
+          imageHeight: t.caseHeight,
+          transparentMode: t.isTransparent,
+          existing: t,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (saved == true) {
+      _toast('已更新「${t.name}」的标定');
       await _load();
-
     }
+  }
 
+  Future<void> _toggleTemplateTransparent(ShellTemplate t) async {
+    final store = widget.store ?? TemplateStore();
+    await store.updateParams(t.copyWith(isTransparent: !t.isTransparent));
+    if (!mounted) return;
+    _toast(t.isTransparent ? '已取消透明标记' : '已标记为透明模板');
+    await _load();
+  }
+
+  Future<void> _deleteCustomTemplate(ShellTemplate t) async {
+    final store = widget.store ?? TemplateStore();
+    await store.delete(t.id);
+    if (!mounted) return;
+    _toast('已删除「${t.name}」');
+    await _load();
+  }
+
+  /// 删除已下载的官方高清模板（恢复为「未下载」，需要时可重新下载）
+  Future<void> _deleteHdTemplate(_Model m, ShellTemplate t) async {
+    final key = HdTemplates.modelKeyOf(m.templateId);
+    if (key == null) return;
+    await HdTemplates.remove(key);
+    // 清理该高清模板重新标定后写回的覆盖记录
+    if (t.casePath.contains('hd_templates')) {
+      final store = widget.store ?? TemplateStore();
+      await store.delete(t.id);
+    }
+    if (!mounted) return;
+    _toast('已删除「${m.fullName}」的高清模板');
+    setState(() {});
+    await _load();
   }
 
   // ───────────────── 模板导出 / 导入 ─────────────────
@@ -1155,17 +1113,25 @@ List<String> get _chips {
 
                           final t = _shown[i] as ShellTemplate;
 
+                          final anchorKey = _cardKey('custom:${t.id}');
+
                           return Padding(
 
                             padding: const EdgeInsets.only(bottom: 10),
 
-                            child: _CustomCard(
+                            child: RepaintBoundary(
 
-                              t: t,
+                              key: anchorKey,
 
-                              onTap: () => _openCustom(t),
+                              child: _CustomCard(
 
-                              onLongPress: () => _showTemplateMenu(t),
+                                t: t,
+
+                                onTap: () => _openCustom(t, anchorKey),
+
+                                onMore: (ctx) => _showTemplateMenu(ctx, t),
+
+                              ),
 
                             ),
 
@@ -1179,11 +1145,17 @@ List<String> get _chips {
 
                         final t = _templateOf(m);
 
+                        final anchorKey = _cardKey('model:${m.brand}:${m.fullName}');
+
                         return Padding(
 
                           padding: const EdgeInsets.only(bottom: 10),
 
-                          child: _ModelCard(
+                          child: RepaintBoundary(
+
+                            key: anchorKey,
+
+                            child: _ModelCard(
 
                             model: m,
 
@@ -1206,8 +1178,14 @@ List<String> get _chips {
                                 _hdHint(m);
                                 return;
                               }
-                              _open(m);
+                              _open(m, anchorKey);
                             },
+
+                            onMore: t != null &&
+                                    (HdTemplates.modelKeyOf(m.templateId) == null ||
+                                        HdTemplates.isDownloaded(m.templateId))
+                                ? (ctx) => _showModelTemplateMenu(ctx, m, t)
+                                : null,
 
                             onDownload: () {
                               final key = HdTemplates.modelKeyOf(m.templateId);
@@ -1217,6 +1195,8 @@ List<String> get _chips {
                                 HdTemplates.download(key);
                               }
                             },
+
+                          ),
 
                           ),
 
@@ -1354,159 +1334,208 @@ class _EmptyHint extends StatelessWidget {
 
 }
 
-/// 机型卡（116 高横条）
+/// 类型胶囊：透明（紫点）/ 抠图（蓝点），统一放在卡片第二行
+class _TypeCapsule extends StatelessWidget {
+  final bool transparent;
 
+  const _TypeCapsule({required this.transparent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .86),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: .95), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: transparent ? const Color(0xFF7A4BFF) : AppColors.accent,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            transparent ? '透明' : '抠图',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF5A6478),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 机型卡（116 高横条）：右上三点「更多」、右下下载/进度或 › 箭头
 class _ModelCard extends StatelessWidget {
-
   final _Model model;
-
   final bool builtIn;
-
   final String? thumbPath;
-
   final bool hdAvailable;
   final bool hdDownloaded;
   final double? hdProgress;
   final int hdSize;
   final VoidCallback onTap;
   final VoidCallback? onDownload;
+  final void Function(BuildContext anchorContext)? onMore;
 
   const _ModelCard({
-
     required this.model,
-
     required this.builtIn,
-
     required this.thumbPath,
-
     this.hdAvailable = false,
     this.hdDownloaded = false,
     this.hdProgress,
     this.hdSize = 0,
     required this.onTap,
     this.onDownload,
-
+    this.onMore,
   });
 
   @override
-
   Widget build(BuildContext context) {
+    final ready = hdAvailable ? hdDownloaded : builtIn;
+    final status = hdAvailable
+        ? (hdProgress != null
+            ? '下载中 ${(hdProgress! * 100).toStringAsFixed(0)}%'
+            : hdDownloaded
+                ? '已下载'
+                : '未下载')
+        : (builtIn ? '已内置 · 可直接制作' : '待导入壳图');
+    final statusColor =
+        (hdAvailable || builtIn) ? AppColors.accent : AppColors.textSub;
 
-    return GestureDetector(
-
-      onTap: onTap,
-
-      child: Container(
-
-        height: 116,
-
-        decoration: BoxDecoration(
-
-          color: AppColors.card,
-
-          borderRadius: BorderRadius.circular(16),
-
-          boxShadow: [
-
-            BoxShadow(
-
-              color: Colors.black.withValues(alpha: .04),
-
-              blurRadius: 10,
-
-              offset: const Offset(0, 3),
-
-            ),
-
-          ],
-
-        ),
-
-        child: Row(
-
-          children: [
-
-            // 缩略图区
-
-            SizedBox(
-
-              width: 96,
-
-              child: Padding(
-
-                padding: const EdgeInsets.all(10),
-
-                child: ClipRRect(
-
-                  borderRadius: BorderRadius.circular(12),
-
-                  child: _thumb(),
-
+    return Stack(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // 长按不再弹菜单，也不触发进入合成台
+          onLongPress: () {},
+          child: Container(
+            height: 116,
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-
-              ),
-
+              ],
             ),
-
-            // 名称
-
-            Expanded(
-
-              child: Column(
-
-                mainAxisAlignment: MainAxisAlignment.center,
-
-                crossAxisAlignment: CrossAxisAlignment.start,
-
-                children: [
-
-                  Text(
-
-                    model.fullName,
-
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  Text(
-
-                    hdAvailable
-                        ? (hdProgress != null
-                            ? '下载中 ${(hdProgress! * 100).toStringAsFixed(0)}%'
-                            : hdDownloaded
-                                ? '已下载'
-                                : '未下载')
-                        : (builtIn ? '已内置 · 可直接制作' : '待导入壳图'),
-
-                    style: TextStyle(
-
-                      fontSize: 11.5,
-
-                      fontWeight: FontWeight.w600,
-
-                      color: (hdAvailable || builtIn) ? AppColors.accent : AppColors.textSub,
-
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: _thumb(),
                     ),
-
                   ),
-
-                ],
-
-              ),
-
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 56),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          model.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                status,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ),
+                            if (ready) ...[
+                              const SizedBox(width: 6),
+                              const _TypeCapsule(transparent: true),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-
-            Padding(
-
-              padding: EdgeInsets.only(right: 16),
-
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onDownload,
-                child: hdAvailable && !hdDownloaded
-                  ? (hdProgress != null
+          ),
+        ),
+        if (onMore != null)
+          Positioned(
+            right: 8,
+            top: 8,
+            child: Builder(
+              builder: (btnCtx) => Semantics(
+                button: true,
+                label: '${model.fullName} 更多',
+                child: GestureDetector(
+                  key: Key('tpl_more_model_${model.model}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onMore!(btnCtx),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.more_vert_rounded,
+                      size: 22,
+                      color: AppColors.textSub,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (hdAvailable && !hdDownloaded)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: GestureDetector(
+              key: Key('tpl_download_model_${model.model}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onDownload,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: hdProgress != null
                       ? SizedBox(
                           width: 20,
                           height: 20,
@@ -1516,26 +1545,37 @@ class _ModelCard extends StatelessWidget {
                             color: AppColors.accent,
                           ),
                         )
-                      : Icon(Icons.download_rounded,
-                          color: AppColors.accent, size: 22))
-                  : Icon(Icons.chevron_right, color: AppColors.textSub),
+                      : const Icon(Icons.download_rounded,
+                          color: AppColors.accent, size: 22),
+                ),
               ),
-
             ),
-
-          ],
-
-        ),
-
-      ),
-
+          )
+        else
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: IgnorePointer(
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: Icon(
+                    Icons.chevron_right,
+                    size: 24,
+                    color: AppColors.textSub,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
-
   }
 
   Widget _thumb() {
 
-    // ① 优先用「正反展示图」（assets 里的 _display.png）
+    // ① 优先用「正反展示图」（assets 里的 _display.webp）
     final disp = kTemplateDisplayFile[model.templateId];
     if (disp != null && disp.isNotEmpty) {
       final vs = kColorVariants[model.templateId];
@@ -1625,9 +1665,7 @@ class _ModelCard extends StatelessWidget {
       ),
 
       child: Center(
-
         child: Icon(Icons.smartphone_outlined, size: 30, color: AppColors.textFaint),
-
       ),
 
     );
@@ -1636,245 +1674,149 @@ class _ModelCard extends StatelessWidget {
 
 }
 
-/// 自制模板卡（导入标定保存的模板）
-
+/// 自制模板卡（导入标定保存的模板）：右上三点「更多」、右下 › 箭头、第二行类型胶囊
 class _CustomCard extends StatelessWidget {
 
   final ShellTemplate t;
 
   final VoidCallback onTap;
 
-  final VoidCallback onLongPress;
+  final void Function(BuildContext anchorContext) onMore;
 
-  const _CustomCard({required this.t, required this.onTap, required this.onLongPress});
+  const _CustomCard({
+    required this.t,
+    required this.onTap,
+    required this.onMore,
+  });
 
   @override
-
   Widget build(BuildContext context) {
-
     final hasImg = t.casePath.isNotEmpty && File(t.casePath).existsSync();
 
     return Stack(
       children: [
         GestureDetector(
-
-      onTap: onTap,
-
-      onLongPress: onLongPress,
-
-      child: Container(
-
-        height: 116,
-
-        decoration: BoxDecoration(
-
-          color: AppColors.card,
-
-          borderRadius: BorderRadius.circular(16),
-
-          boxShadow: [
-
-            BoxShadow(
-
-              color: Colors.black.withValues(alpha: .04),
-
-              blurRadius: 10,
-
-              offset: const Offset(0, 3),
-
-            ),
-
-          ],
-
-        ),
-
-        child: Row(
-
-          children: [
-
-            SizedBox(
-
-              width: 96,
-
-              child: Padding(
-
-                padding: const EdgeInsets.all(10),
-
-                child: ClipRRect(
-
-                  borderRadius: BorderRadius.circular(12),
-
-                  child: hasImg
-
-                      ? Image.file(
-
-                          File(t.casePath),
-
-                          fit: BoxFit.contain,
-
-                          cacheWidth: 120,
-
-                          errorBuilder: (_, _, _) => _ph(),
-
-                        )
-
-                      : _ph(),
-
-                ),
-
-              ),
-
-            ),
-
-            Expanded(
-
-              child: Column(
-
-                mainAxisAlignment: MainAxisAlignment.center,
-
-                crossAxisAlignment: CrossAxisAlignment.start,
-
-                children: [
-
-                  Text(
-
-                    t.name,
-
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-
-                  ),
-
-                  const SizedBox(height: 5),
-
-                  Row(
-
-                    children: [
-
-                      Text(
-
-                        '${t.screenW}x${t.screenH} · R${t.cornerR}',
-
-                        style: const TextStyle(
-
-                          fontSize: 11.5,
-
-                          fontWeight: FontWeight.w600,
-
-                          color: AppColors.accent,
-
-                        ),
-
-                      ),
-
-                      if (t.isTransparent) ...[
-
-                        const SizedBox(width: 6),
-
-                        Container(
-
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-
-                          decoration: BoxDecoration(
-
-                            color: const Color(0xFF34C759).withValues(alpha: .12),
-
-                            borderRadius: BorderRadius.circular(5),
-
-                          ),
-
-                          child: const Text(
-
-                            '全透明',
-
-                            style: TextStyle(
-
-                              fontSize: 9.5,
-
-                              fontWeight: FontWeight.w700,
-
-                              color: Color(0xFF248A3D),
-
-                            ),
-
-                          ),
-
-                        ),
-
-                      ],
-
-                    ],
-
-                  ),
-
-                ],
-
-              ),
-
-            ),
-
-            Padding(
-
-              padding: EdgeInsets.only(right: 16),
-
-              child: Icon(Icons.chevron_right, color: AppColors.textSub),
-
-            ),
-
-          ],
-
-        ),
-
-      ),
-
-    ),
-
-        // 自制分组标签：右上角白色磨砂胶囊（抠图=蓝点 / 透明=紫点）
-        Positioned(
-          right: 10,
-          top: 8,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // 长按不再弹菜单，也不触发进入合成台
+          onLongPress: () {},
           child: Container(
-            height: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            height: 116,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .86),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                  color: Colors.white.withValues(alpha: .95), width: 1.2),
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withValues(alpha: .10),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2)),
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
               ],
             ),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: t.isTransparent
-                        ? const Color(0xFF7A4BFF)
-                        : AppColors.accent,
+                SizedBox(
+                  width: 96,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: hasImg
+                          ? Image.file(
+                              File(t.casePath),
+                              fit: BoxFit.contain,
+                              cacheWidth: 120,
+                              errorBuilder: (_, _, _) => _ph(),
+                            )
+                          : _ph(),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  t.isTransparent ? '透明' : '抠图',
-                  style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF5A6478)),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 56),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '${t.screenW}x${t.screenH} · R${t.cornerR}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accent,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _TypeCapsule(transparent: t.isTransparent),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
+        Positioned(
+          right: 8,
+          top: 8,
+          child: Builder(
+            builder: (btnCtx) => Semantics(
+              button: true,
+              label: '${t.name} 更多',
+              child: GestureDetector(
+                key: Key('tpl_more_${t.id}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onMore(btnCtx),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.more_vert_rounded,
+                    size: 22,
+                    color: AppColors.textSub,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 8,
+          bottom: 8,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 24,
+                  color: AppColors.textSub,
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
-
   }
 
   Widget _ph() {
@@ -1896,9 +1838,7 @@ class _CustomCard extends StatelessWidget {
       ),
 
       child: Center(
-
         child: Icon(Icons.smartphone_outlined, size: 30, color: AppColors.textFaint),
-
       ),
 
     );
@@ -1915,7 +1855,7 @@ class GroupSortSheet extends StatefulWidget {
 
   final List<String> hidden;
 
-  const GroupSortSheet({required this.order, required this.hidden});
+  const GroupSortSheet({super.key, required this.order, required this.hidden});
 
   @override
 
@@ -1979,9 +1919,8 @@ class GroupSortSheetState extends State<GroupSortSheet> {
 
               itemCount: _order.length,
 
-              onReorder: (oldIndex, newIndex) {
+              onReorderItem: (oldIndex, newIndex) {
                 setState(() {
-                  if (newIndex > oldIndex) newIndex -= 1;
                   final item = _order.removeAt(oldIndex);
                   _order.insert(newIndex, item);
                 });
@@ -2117,42 +2056,6 @@ const List<String> _kDefaultGroupOrder = [
   '荣耀',
 
 ];
-
-/// 打开「模板库排序」浮层（模板库页右上角 ≡ 已移除，入口在「我的 → 模板库排序」）
-Future<void> showGroupSortSheet(BuildContext context) async {
-  final safeTop = MediaQuery.paddingOf(context).top;
-  final result = await showDialog<(List<String>, List<String>)>(
-    context: context,
-    barrierColor: Colors.black26,
-    builder: (_) => Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 96),
-        child: GroupSortSheet(
-          order: _TplLibraryScreenState.currentGroupOrder(),
-          hidden: gTplHidden.value,
-        ),
-      ),
-    ),
-  );
-  if (result == null) return;
-  final (order, hidden) = result;
-  final s = await SettingsStore().load();
-  await SettingsStore().save(AppSettings(
-    background: s.background,
-    quality: s.quality,
-    hardware: s.hardware,
-    fps: s.fps,
-    autoSaveBg: s.autoSaveBg,
-    navGlass: s.navGlass,
-    navGlassOpacity: s.navGlassOpacity,
-    themeMode: s.themeMode,
-    tplGroups: order,
-    tplHidden: hidden,
-  ));
-  gTplGroups.value = List<String>.from(order);
-  gTplHidden.value = List<String>.from(hidden);
-}
 
 /// 模板库分组的当前顺序（供「设置 → 模板库排序」页面使用）
 List<String> tplGroupOrder() => _TplLibraryScreenState.currentGroupOrder();

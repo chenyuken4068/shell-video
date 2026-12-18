@@ -22,6 +22,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/shell_template.dart';
 import '../services/app_settings.dart';
+import '../services/bg_presets.dart';
 import '../services/composer.dart';
 
 import '../services/app_log.dart';
@@ -87,7 +88,7 @@ class ComposeScreen extends StatefulWidget {
 }
 
 class _ComposeScreenState extends State<ComposeScreen>
-    with SingleTickerProviderStateMixin, TransparentPart {
+    with TickerProviderStateMixin, TransparentPart {
   /// 竖横切换：画布缩放与壳图旋转共用同一进度，严格同步
   static const _orientAnim = Duration(milliseconds: 380);
   static const _orientCurve = Curves.easeInOutCubic;
@@ -105,8 +106,7 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   // 生成屏占比：标定框占成品画布比例（默认 0.9；调小四周加留白）
   double _ratio = 0.9;
-  late double _ratioMax;
-  // 画布宽高比（0 = 按屏占比自然比例=原尺寸）
+    // 画布宽高比（0 = 按屏占比自然比例=原尺寸）
   /// 画布比例：默认 9:16（进入即竖屏 9:16）
   double _canvasRatio = 9 / 16;
   /// 方向进度：0 = 竖屏，1 = 横屏（竖→横逆时针 90°，横→竖反向播放）
@@ -116,7 +116,7 @@ class _ComposeScreenState extends State<ComposeScreen>
   double _ratioFrom = 0;
   double _ratioTo = 0;
 
-  bool _showGuide = true; // 坐标线
+  final bool _showGuide = true; // 坐标线
 
   // ── 长截图模式（仅图片创作）──
   bool _longMode = false;
@@ -128,8 +128,10 @@ class _ComposeScreenState extends State<ComposeScreen>
   double _shellDy = 0;
   bool _landscape = false; // 横屏合成模式
   late ShellTemplate _activeTemplate;
-  ShellTemplate? _rotTemplate; // 旋转后的横屏壳图模板（缓存）
-  Future<ShellTemplate>? _rotFuture; // 旋转任务（并发复用，避免重复旋转）
+  late ShellTemplate _portraitTemplate; // 当前配色的竖版完整模板（含自身几何）
+  ShellTemplate? _rotTemplate; // 当前配色旋转后的横屏模板缓存
+  Future<ShellTemplate>? _rotFuture; // 当前配色的旋转任务（并发复用）
+  int _rotationGeneration = 0;
   bool _composing = false;
   double _progress = 0;
   String _progressText = '';
@@ -139,12 +141,15 @@ class _ComposeScreenState extends State<ComposeScreen>
   LiveTrimResult? _liveTrim;
   final List<String> _ffLog = []; // ffmpeg 日志缓存（失败时展示） // 合成完成态
   String? _donePath;
+  bool _bgTouched = false; // 背景是否被用户改动（用于自动留存模板背景）
 
   @override
   void initState() {
     super.initState();
     _activeTemplate = widget.template;
+    _portraitTemplate = widget.template;
     _initColors();
+    gContentFit.addListener(_onContentFitChanged);
     _orientCtrl = AnimationController(
         vsync: this, duration: _orientAnim, value: 0)
       ..addStatusListener((_) {
@@ -155,22 +160,88 @@ class _ComposeScreenState extends State<ComposeScreen>
     _ratioCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 280), value: 1);
     // 滑块 = 设计壳缩放：25%~100%（默认 70%）；画布 = 壳框 ÷ 缩放 × 110%
-    _ratioMax = 1.0;
-    _ratio = 0.7;
+        _ratio = 0.7;
     _loadDefaults();
     // 无条件加载背景库（调色盘显示已导入的背景图）
     loadBgLibrary();
-    // 自动取色（我的 → 通用设置）：默认用素材首帧当背景 + 模糊
-    if (gAutoPickBg.value) {
-      bgFromContent = true;
-      bgBlurOn = true;
+    // 只有透明模板允许设置背景；抠图模板固定白底、无背景选项
+    if (_supportsBackground) {
+      // 自动取色（我的 → 设置）：默认从素材首帧生成 AuraPlayer 风格模糊取色背景
+      if (gAutoPickBg.value) {
+        bgFromContent = true;
+        bgBlurOn = true;
+      }
+    } else {
+      bgColor = Colors.white;
+      bgFromContent = false;
+      bgBlurOn = false;
+      bgImagePath = null;
     }
     // 立即预生成横屏壳图（isolate 后台执行不卡 UI），就绪后刷新壳图显示
     _preRotate();
+    _loadBgPreset();
+  }
+
+  /// 自动留存模板背景：透明模板上次保存的背景（色值/背景图/缩放偏移）
+  Future<void> _loadBgPreset() async {
+    if (!_supportsBackground) return;
+    try {
+      final preset = await BgPresetStore.get(widget.template.id);
+      if (preset == null || !mounted) return;
+      final img = preset.imagePath;
+      final exists = img != null && File(img).existsSync();
+      setState(() {
+        bgColor = Color(preset.color);
+        bgImagePath = exists ? img : null;
+        bgImageW = exists ? preset.w : 0;
+        bgImageH = exists ? preset.h : 0;
+        bgImageScale = preset.scale.clamp(1.0, 3.0);
+        bgImageDx = preset.dx.clamp(-400.0, 400.0);
+        bgImageDy = preset.dy.clamp(-400.0, 400.0);
+        bgFromContent = false;
+        bgBlurOn = false;
+        _bgTouched = false;
+      });
+    } catch (_) {/* 读取失败不影响默认背景 */}
+  }
+
+  Future<void> _saveBgPreset() async {
+    if (!_supportsBackground || !_bgTouched || bgFromContent) return;
+    try {
+      final s = await SettingsStore().load();
+      if (!s.autoSaveBg) return;
+      await BgPresetStore.put(
+        widget.template.id,
+        BgPreset(
+          color: bgColor.toARGB32(),
+          imagePath: bgImagePath,
+          scale: bgImageScale,
+          dx: bgImageDx,
+          dy: bgImageDy,
+          w: bgImageW,
+          h: bgImageH,
+        ),
+      );
+    } catch (_) {/* 留存失败不影响退出 */}
   }
 
   @override
+  void markBgChanged() {
+    _bgTouched = true;
+  }
+
+  void _onContentFitChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// 预览与导出保持同一画面合成方式：等比裁切 cover / 拉伸贴合 fill
+  BoxFit get _previewContentFit =>
+      gContentFit.value == 'stretch' ? BoxFit.fill : BoxFit.cover;
+
+  @override
   void dispose() {
+    gContentFit.removeListener(_onContentFitChanged);
+    _saveBgPreset();
     _orientCtrl.dispose();
     _ratioCtrl.dispose();
     super.dispose();
@@ -187,37 +258,37 @@ class _ComposeScreenState extends State<ComposeScreen>
   }
 
   /// 横屏壳图：竖版壳图逆时针旋转 90°，屏幕坐标同步变换（旋转在 isolate 执行，不卡 UI）
-  Future<ShellTemplate> _rotatedFor(bool landscape) {
-    if (!landscape) return Future.value(widget.template);
+  Future<ShellTemplate> _rotatedFor(bool landscape) async {
+    if (!landscape) return _portraitTemplate;
     final cached = _rotTemplate;
-    if (cached != null) return Future.value(cached);
-    return _rotFuture ??= _rotateCase(); // 并发调用复用同一任务
+    if (cached != null) return cached;
+    final generation = _rotationGeneration;
+    final future = _rotFuture ??= _rotateCase(_portraitTemplate);
+    try {
+      final rotated = await future;
+      if (generation == _rotationGeneration) {
+        _rotTemplate = rotated;
+        _rotFuture = null;
+      }
+      return rotated;
+    } catch (_) {
+      if (generation == _rotationGeneration) _rotFuture = null;
+      rethrow;
+    }
   }
 
-  Future<ShellTemplate> _rotateCase() async {
-    // 用【当前颜色】的竖版壳图旋转（否则切方向会把颜色覆盖回默认 ✗）
-    final srcCase = _colorPaths[_colorSelId] ?? widget.template.casePath;
-    final bytes = await File(srcCase).readAsBytes();
+  Future<ShellTemplate> _rotateCase(ShellTemplate t) async {
+    // 必须使用当前配色自己的壳图与标定几何，不能回退到基准色。
+    final bytes = await File(t.casePath).readAsBytes();
     final rotBytes = await compute(_rotateCasePng, bytes);
-    if (rotBytes.isEmpty) return widget.template;
+    if (rotBytes.isEmpty) return t;
     final tmp = await getTemporaryDirectory();
     final rotPath = p.join(
         tmp.path,
-        'rot_${widget.template.name}_${DateTime.now().millisecondsSinceEpoch}.png');
+        'rot_${t.name}_${DateTime.now().millisecondsSinceEpoch}.png');
     await File(rotPath).writeAsBytes(rotBytes);
-    final t = widget.template;
     // 逆时针90°：新宽=旧高，新高=旧宽；屏幕框同步旋转
-    final rt = t.copyWith(
-      casePath: rotPath,
-      caseWidth: t.caseHeight,
-      caseHeight: t.caseWidth,
-      screenX: t.screenY,
-      screenY: t.caseWidth - t.screenX - t.screenW,
-      screenW: t.screenH,
-      screenH: t.screenW,
-    );
-    _rotTemplate = rt;
-    return rt;
+    return t.rotatedCounterClockwise(rotPath);
   }
 
   Future<void> _switchOrient(bool land) async {
@@ -227,8 +298,9 @@ class _ComposeScreenState extends State<ComposeScreen>
     // 0 = 竖屏、1 = 横屏：竖→横逆时针 90°，横→竖顺时针 90°（同一进度反向播放）
     _orientCtrl.animateTo(land ? 1 : 0, duration: _orientAnim, curve: _orientCurve);
     try {
+      final generation = _rotationGeneration;
       final t = await _rotatedFor(land);
-      if (!mounted || _landscape != land) return;
+      if (!mounted || _landscape != land || generation != _rotationGeneration) return;
       setState(() => _activeTemplate = t);
     } catch (e) {
       _rotFuture = null; // 旋转失败：允许重试，并把动画/开关退回去
@@ -305,9 +377,22 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   @override
   Widget build(BuildContext context) {
-    // 取色背景用：把「当前素材首帧」（视频=抽帧结果）交给背景层
-    bgContentPath = _contentPath;
-    final t = widget.template;
+    // 取色背景用：把「当前素材首帧」（视频=抽帧结果）交给背景层；路径变化时重新提主色
+    final cp = _contentPath;
+    if (bgContentPath != cp) {
+      bgContentPath = cp;
+      onAutoPickContentChanged();
+    }
+    // 环境背景（取色 / 导入背景图开启模糊）：按画布比例与模糊度生成
+    if (_supportsBackground) {
+      final (cw, ch, _, _) = _canvasFor(widget.template);
+      syncAmbientBackground(
+        sourcePath: ambientSourcePath,
+        canvasW: cw,
+        canvasH: ch,
+        blurValue: 18, // 统一 AuraPlayer 默认模糊强度
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -317,22 +402,36 @@ class _ComposeScreenState extends State<ComposeScreen>
         scrolledUnderElevation: 0,
         titleSpacing: 0,
         centerTitle: false,
-        // 玻璃返回钮（同模板库）
-        leadingWidth: 52,
+        // 玻璃返回钮（与模板库完全一致：左 12、40 圆、白边、轻阴影、与标题间距 8）
+        leadingWidth: 60,
         leading: Padding(
           padding: const EdgeInsets.only(left: 12),
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.fill,
-                shape: BoxShape.circle,
+          child: Center(
+            child: GestureDetector(
+              // 用 maybePop：普通 push 时正常返回；作为一镜到底目标页（根路由）时交由 PopScope 触发原生 finish
+              onTap: () => Navigator.maybePop(context),
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.fill,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .85),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Icon(Icons.chevron_left,
+                    size: 22, color: AppColors.text),
               ),
-              child: Icon(Icons.chevron_left,
-                  size: 18, color: AppColors.text),
             ),
           ),
         ),
@@ -364,7 +463,7 @@ class _ComposeScreenState extends State<ComposeScreen>
               : widget.imageMode
                   ? '图片创作'
                   : '视频创作',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
         ),
       ),
       body: Stack(
@@ -422,14 +521,9 @@ class _ComposeScreenState extends State<ComposeScreen>
                     ),
                     const SizedBox(height: 12),
                     _buildVideoCard(),
-                  // ── 透明模式：背景面板（色块 / 背景图 / 背景库圆卡）──
-                  // 所有创作模式（图片 / 视频 / 实况 / 长截图 / 透明）都用背景卡
-                  if (_longMode ||
-                      widget.mode == ComposeMode.video ||
-                      widget.imageMode ||
-                      widget.mode == ComposeMode.live ||
-                      widget.mode == ComposeMode.transparentVideo ||
-                      widget.mode == ComposeMode.transparentImage)
+                  // ── 透明模板：背景面板（色块 / 背景图 / 背景库圆卡）──
+                  // 抠图模板（图片 / 视频 / 实况 / 长截图）不显示背景选择，固定白底
+                  if (_supportsBackground)
                     ClipRect(
                       child: AnimatedSize(
                         duration: const Duration(milliseconds: 280),
@@ -443,9 +537,13 @@ class _ComposeScreenState extends State<ComposeScreen>
                     const SizedBox(height: 8),
                     buildBgColorPalette(),
                     const SizedBox(height: 10),
-                    buildBgImageRow(),
-                    const SizedBox(height: 10),
-                    buildBgBlurRow(),
+                    if (bgFromContent) ...[
+                      buildAutoColorRow(),
+                    ] else ...[
+                      buildBgImageRow(),
+                      const SizedBox(height: 10),
+                      buildBgBlurRow(),
+                    ],
                     // 长截图：背景镜像复制开关
                     if (_longMode) ...[
                       const SizedBox(height: 8),
@@ -467,7 +565,7 @@ class _ComposeScreenState extends State<ComposeScreen>
                             ),
                             Switch.adaptive(
                               value: _bgMirror,
-                              activeColor: Colors.white,
+                              activeThumbColor: Colors.white,
                               activeTrackColor: AppColors.accent,
                               onChanged: (v) =>
                                   setState(() => _bgMirror = v),
@@ -482,7 +580,10 @@ class _ComposeScreenState extends State<ComposeScreen>
                         duration: const Duration(milliseconds: 260),
                         curve: Curves.easeOutCubic,
                         alignment: Alignment.topCenter,
-                        child: buildBgTransformRow(),
+                        child: (bgFromContent ||
+                                (bgBlurOn && bgImagePath != null))
+                            ? const SizedBox.shrink()
+                            : buildBgTransformRow(),
                       ),
                     ),
                   ],
@@ -877,12 +978,12 @@ class _ComposeScreenState extends State<ComposeScreen>
                       width: t0.screenW * pvE,
                       height: t0.screenH * pvE,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(t0.cornerR * s),
+                        borderRadius: t0.cornerBR(s),
                         child: RotatedBox(
                           quarterTurns: _contentTurns,
                           child: Image.file(
                             File(content),
-                            fit: BoxFit.cover,
+                            fit: _previewContentFit,
                             cacheWidth: 480,
                             gaplessPlayback: true,
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -918,12 +1019,12 @@ class _ComposeScreenState extends State<ComposeScreen>
                       width: rwE * pvR,
                       height: rhE * pvR,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(t0.cornerR * pvR),
+                        borderRadius: t0.cornerBR(pvR),
                         child: RotatedBox(
                           quarterTurns: _contentTurns,
                           child: Image.file(
                             File(content),
-                            fit: BoxFit.cover,
+                            fit: _previewContentFit,
                             cacheWidth: 480,
                             gaplessPlayback: true,
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -984,7 +1085,7 @@ class _ComposeScreenState extends State<ComposeScreen>
   quarterTurns: _contentTurns,
   child: Image.file(
                                 File(content),
-                                fit: BoxFit.cover,
+                                fit: _previewContentFit,
                                 cacheWidth: 480,
                                 gaplessPlayback: true,
                                 errorBuilder: (_, _, _) =>
@@ -1138,6 +1239,7 @@ class _ComposeScreenState extends State<ComposeScreen>
       // 模糊开关 / 强度必须参与缓存 key，否则滑杆调节后预览不刷新
       bgBlurOn.toString(),
       bgBlurSigma.toStringAsFixed(1),
+      ambientBgPath ?? '',
     ].join('|');
     // 模糊滑杆拖动中：直接复用上一次结果，避免每帧触发一次完整合成（会卡死）
     if (gBlurDragging && _longFuture != null) return _longFuture!;
@@ -1146,10 +1248,10 @@ class _ComposeScreenState extends State<ComposeScreen>
       _longFuture = LongshotComposer.compose(
         template: widget.template,
         contentPath: _imagePath!,
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgColor: bgColor.toARGB32(),
+        bgImagePath: _effectiveBgImagePath,
+        bgColor: _effectiveBgColor.toARGB32(),
         bgMirror: _bgMirror,
-        bgBlur: bgBlurOn,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         shellRatio: 0.8,
       );
@@ -1223,6 +1325,8 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// 导出长截图（PNG）
   Future<void> _exportLong() async {
     if (_imagePath == null) return;
+    await ensureAmbientBackground();
+    if (!mounted) return;
     setState(() {
       _composing = true;
       _progress = 0.1;
@@ -1231,20 +1335,34 @@ class _ComposeScreenState extends State<ComposeScreen>
       final bytes = await LongshotComposer.compose(
         template: widget.template,
         contentPath: _imagePath!,
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgColor: bgColor.toARGB32(),
+        bgImagePath: _effectiveBgImagePath,
+        bgColor: _effectiveBgColor.toARGB32(),
         bgMirror: _bgMirror,
-        bgBlur: bgBlurOn,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         shellRatio: 0.8,
       );
-      final outDir = await getApplicationDocumentsDirectory();
-      final dir = Directory(p.join(outDir.path, 'outputs'));
-      if (!await dir.exists()) await dir.create(recursive: true);
-      final name = 'long_${DateTime.now().millisecondsSinceEpoch}.png';
+      final store = ExportStore();
+      final dir = await store.outputsDir();
+      final now = DateTime.now();
+      final name = 'long_${now.millisecondsSinceEpoch}.png';
       final f = File(p.join(dir.path, name));
       await f.writeAsBytes(bytes, flush: true);
-      await Gal.putImage(f.path, album: 'ShellVideo');
+      await store.add(ExportItem(
+        id: '${now.millisecondsSinceEpoch}',
+        name: name,
+        path: f.path,
+        resLabel: '长截图',
+        timeLabel: '${_dayLabel(now)} ${_hm(now)}',
+        durLabel: '',
+        type: 'image',
+      ));
+      final granted = await Gal.requestAccess(toAlbum: false);
+      if (!granted) {
+        _toast('已保存到作品；未获得相册权限，可在导出结果页重试保存');
+      } else {
+        await Gal.putImage(f.path, album: 'ShellVideo');
+      }
       if (!mounted) return;
       setState(() {
         _progress = 1;
@@ -1300,27 +1418,42 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   Future<void> _pickColor(ColorVariant v) async {
     if (v.templateId == _colorSelId) return;
-    var path = _colorPaths[v.templateId];
-    if (path == null) {
-      await _loadColorPaths();
-      path = _colorPaths[v.templateId];
-    }
-    path ??= HdTemplates.casePathOf(v.templateId);
-    if (path == null) {
-      try {
-        final list = await TemplateStore().load();
-        for (final e in list) {
-          if (e.id == v.templateId) path = e.casePath;
+    try {
+      var path = _colorPaths[v.templateId];
+      if (path == null) {
+        await _loadColorPaths();
+        path = _colorPaths[v.templateId];
+      }
+      path ??= HdTemplates.casePathOf(v.templateId);
+
+      // 优先使用该配色在 HD 清单中的完整标定，而不是只换 PNG。
+      ShellTemplate? selected = HdTemplates.buildTemplate(v.templateId);
+      final list = await TemplateStore().load();
+      for (final e in list) {
+        if (e.id == v.templateId) {
+          selected ??= e;
+          path ??= e.casePath;
         }
-      } catch (_) {}
+      }
+      selected ??= path == null ? null : widget.template.withCasePath(path);
+      if (selected == null || !mounted) return;
+      final resolved = selected;
+
+      // 先完成旋转再提交状态，避免横屏切换期间预览/导出用到旧配色。
+      final rotated = _landscape ? await _rotateCase(resolved) : null;
+      if (!mounted) return;
+      _rotationGeneration++;
+      AppLog.i('切色 ${v.name} tplId=${v.templateId} path=${resolved.casePath}');
+      setState(() {
+        _colorSelId = v.templateId;
+        _portraitTemplate = resolved;
+        _rotTemplate = rotated;
+        _rotFuture = null;
+        _activeTemplate = rotated ?? resolved;
+      });
+    } catch (e) {
+      _toast('颜色切换失败: $e');
     }
-    AppLog.i('切色 ${v.name} tplId=${v.templateId} path=$path');
-    if (path == null || !mounted) return;
-    // ⚠️ 只换壳图，不动方向/旋转（横屏切色必须保持横屏）
-    setState(() {
-      _colorSelId = v.templateId;
-      _activeTemplate = widget.template.withCasePath(path!);
-    });
   }
 
   /// 颜色切换卡（≥2 色才显示）
@@ -1930,7 +2063,7 @@ class _ComposeScreenState extends State<ComposeScreen>
           ),
           Center(
             child: Text(
-              '$pct%',
+              _progressText.isEmpty ? '$pct%' : _progressText,
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w900,
@@ -1995,35 +2128,43 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   // ---------- 背景 / 屏占比 / 画布比例 ----------
 
+  /// 只有透明模板支持背景设置；抠图模板合成台不显示背景项，固定白底
+  bool get _supportsBackground => widget.template.isTransparent;
+
+  /// 环境背景生效中（取色模式，或导入背景图且开启高斯模糊）
+  bool get _ambientActive => _supportsBackground && ambientSourcePath != null;
+
+  bool get _ambientReady =>
+      _ambientActive && ambientBgPath != null && ambientBgPath!.isNotEmpty;
+
+  Color get _effectiveBgColor => _supportsBackground
+      ? (_ambientActive ? const Color(0xFFF6F7FA) : bgColor)
+      : Colors.white;
+
+  bool get _effectiveBgBlur =>
+      _supportsBackground && !_ambientReady && bgBlurOn;
+
+  double get _effectiveBgImageScale =>
+      _supportsBackground && !_ambientActive ? bgImageScale : 1.0;
+
+  double get _effectiveBgDx => _supportsBackground && !_ambientActive ? bgImageDx : 0;
+
+  double get _effectiveBgDy => _supportsBackground && !_ambientActive ? bgImageDy : 0;
+
+  String? get _effectiveBgImagePath {
+    if (!_supportsBackground) return null;
+    if (_ambientReady) return ambientBgPath;
+    if (bgFromContent) return null;
+    return bgImagePath;
+  }
+
   Widget _sectionTitle(String s) => Text(
         s,
         style: TextStyle(
             fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.text),
       );
 
-  Widget _ratioChip(String label, double value) {
-    final active = (_canvasRatio - value).abs() < 0.001;
-    return GestureDetector(
-      onTap: _composing ? null : () => _pickCanvasRatio(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? AppColors.accent : AppColors.fill,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: active ? Colors.white : AppColors.textSub,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 背景：始终用页面设置的纯色（白/黑）
+    /// 背景：始终用页面设置的纯色（白/黑）
   // 背景手势起始值
   double _bgStartScale = 1;
 
@@ -2031,29 +2172,22 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// · 背景图按「卡框实际尺寸」算 cover，再留 1% 余量 → 永远不会露白
   /// · 偏移 _bgDx/_bgDy 是**画布坐标**（与导出共用），预览时乘布局缩放 s
   /// · 受覆盖约束夹边：图 ≥ 画布时不能拖出白边；图 < 画布时居中
-  /// 背景层：纯色 / 背景图 / 取色背景（素材首帧，放大 1.06）+ 可选高斯模糊
+  /// 背景层：纯色（含自动主色）/ 背景图 + 可选高斯模糊
   Widget _buildBg() {
-    final fromContent = bgFromContent && (bgContentPath ?? '').isNotEmpty;
-    final img = fromContent ? bgContentPath : bgImagePath;
-    Widget inner;
-    if (img == null) {
-      inner = Container(color: bgColor);
-    } else if (fromContent) {
-      // 素材首帧当背景：略微放大铺满 + 可选模糊
-      inner = ClipRect(
-        child: Transform.scale(
-          scale: 1.06,
-          child: Image.file(
-            File(img),
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-          ),
-        ),
+    // 环境背景（取色 / 背景图+模糊）：已烘焙模糊、光斑与 veil，直接 cover 铺满
+    if (_ambientReady) {
+      return Image.file(
+        File(ambientBgPath!),
+        key: const ValueKey('compose-bg'),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
       );
-    } else {
-      inner = _buildBgImage(img);
     }
-    if (!bgBlurOn || bgBlurSigma <= 0) return inner;
+    final img = _effectiveBgImagePath;
+    final Widget inner = img == null
+        ? Container(key: const ValueKey('compose-bg'), color: _effectiveBgColor)
+        : _buildBgImage(img);
+    if (!_effectiveBgBlur || bgBlurSigma <= 0) return inner;
     // sigma 上限 24（原 40）：核太大在长截图上会拖垮 GPU
     final sigma = (bgBlurSigma * 0.6).clamp(0.0, 60.0);
     // 模糊时整体放大 8%：模糊的半透明边缘移到画布外，避免白边/高光
@@ -2087,6 +2221,7 @@ class _ComposeScreenState extends State<ComposeScreen>
       return GestureDetector(
         onScaleStart: (_) => _bgStartScale = bgImageScale,
         onScaleUpdate: (d) {
+          _bgTouched = true;
           setState(() {
             bgImageScale = (_bgStartScale * d.scale).clamp(1.0, 3.0);
             bgImageDx += d.focalPointDelta.dx / s;
@@ -2118,18 +2253,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         ),
       );
     });
-  }  BoxDecoration _cardDeco() => BoxDecoration(
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      );
+  }
 
   // ---------- 动作 ----------
 
@@ -2244,6 +2368,18 @@ class _ComposeScreenState extends State<ComposeScreen>
   }
 
   /// 图片创作：导出带壳图片并入库图库
+  String get _backgroundFfmpegColor =>
+      Composer.colorToFfmpeg(_effectiveBgColor.toARGB32());
+
+  /// 视频导出的画质标签（与「导出默认设置」的画质档位一致）
+  String _videoQualityLabel() => _quality == Quality.original
+      ? (_info?.resolutionLabel ?? '原图')
+      : switch (_quality) {
+          Quality.p1080 => '1080P',
+          Quality.p720 => '720P',
+          Quality.original => (_info?.resolutionLabel ?? '原图'),
+        };
+
   Future<void> _exportImage() async {
     // 长截图模式：走长截图合成
     if (_longMode) return _exportLong();
@@ -2269,21 +2405,21 @@ class _ComposeScreenState extends State<ComposeScreen>
         contentQuarterTurns: _contentTurns,
         shellDy: _shellDy,
         template: _activeTemplate,
-        background: bgColor.value == Colors.transparent.value
+        background: _effectiveBgColor.toARGB32() == 0
             ? 'transparent'
-            : (bgColor.value == Colors.black.value ? 'black' : 'white'),
+            : _backgroundFfmpegColor,
         imagePath: _imagePath!,
         outputPath: out,
         landscape: _landscape,
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgBlur: bgBlurOn,
+        bgImagePath: _effectiveBgImagePath,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
-        bgScale: bgBlurOn && bgBlurSigma > 0
-            ? math.max(bgImageScale, 1.08)
-            : bgImageScale,
-        bgDx: bgImageDx,
-        bgDy: bgImageDy,
+        bgScale: _effectiveBgBlur && bgBlurSigma > 0
+            ? math.max(_effectiveBgImageScale, 1.08)
+            : _effectiveBgImageScale,
+        bgDx: _effectiveBgDx,
+        bgDy: _effectiveBgDy,
         ratio: _ratio,
         canvasRatio: _canvasRatio,
             contentStretch: gContentFit.value == 'stretch',
@@ -2328,6 +2464,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       _toast(isVideo ? '请先选择视频或背景图' : '请先选择图片或背景图');
       return;
     }
+    await ensureAmbientBackground();
+    if (!mounted) return;
     setState(() {
       _composing = true;
       _progress = 0;
@@ -2353,16 +2491,17 @@ class _ComposeScreenState extends State<ComposeScreen>
         contentPath: content,
         outputPath: out,
         isVideo: isVideo,
-        bgColor: bgColor.toARGB32(),
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgBlur: bgBlurOn,
+        contentStretch: gContentFit.value == 'stretch',
+        bgColor: _effectiveBgColor.toARGB32(),
+        bgImagePath: _effectiveBgImagePath,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
-        bgScale: bgBlurOn && bgBlurSigma > 0
-            ? math.max(bgImageScale, 1.08)
-            : bgImageScale,
-        bgDx: bgImageDx,
-        bgDy: bgImageDy,
+        bgScale: _effectiveBgBlur && bgBlurSigma > 0
+            ? math.max(_effectiveBgImageScale, 1.08)
+            : _effectiveBgImageScale,
+        bgDx: _effectiveBgDx,
+        bgDy: _effectiveBgDy,
         ratio: _ratio,
         canvasRatio: _canvasRatio,
         quality: _quality,
@@ -2390,7 +2529,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: name,
         path: out,
-        resLabel: isVideo ? (_info?.resolutionLabel ?? '原图') : '原图',
+        resLabel: isVideo ? _videoQualityLabel() : '原图',
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: isVideo ? (_info?.durationLabel ?? '') : '',
         type: isVideo ? 'video' : 'image',
@@ -2423,6 +2562,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       _toast('请先选择视频');
       return;
     }
+    await ensureAmbientBackground();
+    if (!mounted) return;
     setState(() {
       _composing = true;
       _progress = 0;
@@ -2457,16 +2598,16 @@ class _ComposeScreenState extends State<ComposeScreen>
               ? 0
               : ((_liveTrim!.endMs - _liveTrim!.startMs) / 1000)
                   .clamp(0.0, 600.0),
-          bgColor: bgColor.toARGB32(),
-          bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgBlur: bgBlurOn,
+          bgColor: _effectiveBgColor.toARGB32(),
+          bgImagePath: _effectiveBgImagePath,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
           // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
-        bgScale: bgBlurOn && bgBlurSigma > 0
-            ? math.max(bgImageScale, 1.08)
-            : bgImageScale,
-          bgDx: bgImageDx,
-          bgDy: bgImageDy,
+        bgScale: _effectiveBgBlur && bgBlurSigma > 0
+            ? math.max(_effectiveBgImageScale, 1.08)
+            : _effectiveBgImageScale,
+          bgDx: _effectiveBgDx,
+          bgDy: _effectiveBgDy,
           ratio: _ratio,
           canvasRatio: _canvasRatio,
           quality: _quality,
@@ -2497,6 +2638,7 @@ class _ComposeScreenState extends State<ComposeScreen>
           videoPath: _videoPath!,
           info: _info!,
           outputPath: out,
+          background: _backgroundFfmpegColor,
           contentStretch: gContentFit.value == 'stretch',
           // 裁剪台选定的片段区间（否则会导出整段原始视频）
           trimStartSec: _liveTrim?.startSec ?? 0,
@@ -2506,15 +2648,15 @@ class _ComposeScreenState extends State<ComposeScreen>
                   .clamp(0.0, 600.0),
           hardware: _hardware,
           landscape: _landscape,
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgBlur: bgBlurOn,
+        bgImagePath: _effectiveBgImagePath,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
-        bgScale: bgBlurOn && bgBlurSigma > 0
-            ? math.max(bgImageScale, 1.08)
-            : bgImageScale,
-        bgDx: bgImageDx,
-        bgDy: bgImageDy,
+        bgScale: _effectiveBgBlur && bgBlurSigma > 0
+            ? math.max(_effectiveBgImageScale, 1.08)
+            : _effectiveBgImageScale,
+        bgDx: _effectiveBgDx,
+        bgDy: _effectiveBgDy,
           quality: _quality,
           fpsOverride: _fpsOverride,
           ratio: _ratio,
@@ -2581,7 +2723,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: p.basename(motion),
         path: motion,
-        resLabel: _info!.resolutionLabel,
+        resLabel: _videoQualityLabel(),
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: _info!.durationLabel,
         type: 'image',
@@ -2636,17 +2778,19 @@ class _ComposeScreenState extends State<ComposeScreen>
         videoPath: _videoPath!,
         info: _info!,
         outputPath: out,
+        background: _backgroundFfmpegColor,
+        contentStretch: gContentFit.value == 'stretch',
         hardware: _hardware,
         landscape: _landscape,
-        bgImagePath: bgFromContent ? bgContentPath : bgImagePath,
-        bgBlur: bgBlurOn,
+        bgImagePath: _effectiveBgImagePath,
+        bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
         // 模糊时放大 8%：gblur 边缘半透明处落到画布外，避免白底透出形成高光
-        bgScale: bgBlurOn && bgBlurSigma > 0
-            ? math.max(bgImageScale, 1.08)
-            : bgImageScale,
-        bgDx: bgImageDx,
-        bgDy: bgImageDy,
+        bgScale: _effectiveBgBlur && bgBlurSigma > 0
+            ? math.max(_effectiveBgImageScale, 1.08)
+            : _effectiveBgImageScale,
+        bgDx: _effectiveBgDx,
+        bgDy: _effectiveBgDy,
         quality: _quality,
         fpsOverride: _fpsOverride,
         ratio: _ratio,
@@ -2673,13 +2817,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: name,
         path: out,
-        resLabel: _quality == Quality.original
-            ? _info!.resolutionLabel
-            : switch (_quality) {
-                Quality.p1080 => '1080P',
-                Quality.p720 => '720P',
-                _ => _info!.resolutionLabel,
-              },
+        resLabel: _videoQualityLabel(),
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: _info!.durationLabel,
         type: 'video',
@@ -2862,80 +3000,6 @@ class _InfoTag extends StatelessWidget {
   }
 }
 
-/// 百分比圆环
-class _Ring extends StatelessWidget {
-  final double progress; // 0..1
-  final double size;
-  final Color color;
-
-  const _Ring({
-    required this.progress,
-    required this.size,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: size,
-            height: size,
-            child: CustomPaint(
-              painter: _RingPainter(progress: progress.clamp(0, 1), color: color),
-            ),
-          ),
-          Text(
-            '${(progress.clamp(0, 1) * 100).toStringAsFixed(0)}%',
-            style: TextStyle(
-              fontSize: size * .17,
-              fontWeight: FontWeight.w800,
-              color: progress >= 1 ? const Color(0xFF34C759) : AppColors.text,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-
-  _RingPainter({required this.progress, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 6;
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
-      ..color = AppColors.fill;
-    canvas.drawCircle(center, radius, track);
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -3.14159 / 2,
-      3.14159 * 2 * progress,
-      false,
-      arc,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.progress != progress;
-}
-
 /// 预览坐标线：只保留贯穿屏幕区域中心的十字线（无框、无坐标数字）
 class _GuidePainter extends CustomPainter {
   final ShellTemplate t;
@@ -2944,15 +3008,7 @@ class _GuidePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 壳图 → 预览等比
-    final sx = t.screenX / t.caseWidth * size.width;
-    final sy = t.screenY / t.caseHeight * size.height;
-    final sw = t.screenW / t.caseWidth * size.width;
-    final sh = t.screenH / t.caseHeight * size.height;
-    final cx = sx + sw / 2;
-    final cy = sy + sh / 2;
-
-    // 十字线已删除
+    // 十字线已删除；保留 painter 以兼容现有预览层级。
   }
 
   @override

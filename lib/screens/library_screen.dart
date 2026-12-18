@@ -3,7 +3,6 @@ import 'package:path_provider/path_provider.dart';
 import '../services/motion_diag.dart';
 import '../services/motion_probe.dart';
 import '../widgets/app_glass.dart';
-import '../widgets/glass_pill.dart';
 import '../widgets/media_card.dart';
 
 import '../theme/app_theme.dart';
@@ -32,6 +31,14 @@ import '../services/export_store.dart';
 import '../widgets/main_shell.dart' show gTab;
 
 
+
+/// 删除作品及其同名 JPG 缩略图；缩略图路径与媒体相同时跳过，避免误删原图。
+Future<void> deleteMediaWithThumbnail(String path) async {
+  final media = File(path);
+  if (await media.exists()) await media.delete();
+  final thumb = File(p.setExtension(path, '.jpg'));
+  if (thumb.path != media.path && await thumb.exists()) await thumb.delete();
+}
 
 /// 图库页：已导出视频列表
 
@@ -199,79 +206,7 @@ class LibraryScreenState extends State<LibraryScreen> {
 
 
 
-  Future<void> _share(ExportItem it) async {
-
-    try {
-
-      await SharePlus.instance.share(ShareParams(files: [XFile(it.path)]));
-
-    } catch (_) {
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-
-        SnackBar(content: Text('文件不存在或无法分享: ${it.name}')),
-
-      );
-
-    }
-
-  }
-
-
-
-  Future<void> _remove(ExportItem it) async {
-
-    final ok = await showDialog<bool>(
-
-      context: context,
-
-      builder: (context) => AlertDialog(
-
-        title: Text('删除 "${it.name}"？'),
-
-        content: const Text('将从本地存储中删除该文件。'),
-
-        actions: [
-
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-
-          FilledButton(
-
-            onPressed: () => Navigator.pop(context, true),
-
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-
-            child: const Text('删除'),
-
-          ),
-
-        ],
-
-      ),
-
-    );
-
-    if (ok != true) return;
-
-    try {
-
-      final f = File(it.path);
-
-      if (await f.exists()) await f.delete();
-
-    } catch (_) {}
-
-    await _store.remove(it.id);
-
-    refresh();
-
-  }
-
-
-
-  @override
+    @override
 
   Widget build(BuildContext context) {
 
@@ -534,8 +469,7 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (ok != true) return;
     for (final it in list) {
       try {
-        final f = File(it.path);
-        if (await f.exists()) await f.delete();
+        await deleteMediaWithThumbnail(it.path);
       } catch (_) {}
       await _store.remove(it.id);
     }
@@ -564,6 +498,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               all ? Icons.remove_done : Icons.done_all,
               all ? '全不选' : '全选',
               _toggleSelectAll,
+              selected: all,
             ),
             _batchDivider(),
             _batchAction(Icons.download_rounded, '下载', _batchSave),
@@ -581,8 +516,10 @@ class LibraryScreenState extends State<LibraryScreen> {
       Container(width: 1, height: 26, color: const Color(0xFFF0F3F9));
 
   Widget _batchAction(IconData icon, String label, VoidCallback onTap,
-      {bool danger = false}) {
-    final c = danger ? const Color(0xFFE5484D) : const Color(0xFF5A6478);
+      {bool danger = false, bool selected = false}) {
+    final c = danger
+        ? const Color(0xFFE5484D)
+        : (selected ? AppColors.accent : const Color(0xFF111214));
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -688,8 +625,7 @@ class ImageViewerScreen extends StatefulWidget {
 
 class _ImageViewerScreenState extends State<ImageViewerScreen> {
   final _transform = TransformationController();
-  bool _showUI = true;
-  bool _busy = false;
+    bool _busy = false;
   bool _saved = false;
 
   // ── 实况照片（动态照片）播放 ──
@@ -818,8 +754,7 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
     );
     if (ok != true) return;
     try {
-      final f = File(widget.path);
-      if (await f.exists()) await f.delete();
+      await deleteMediaWithThumbnail(widget.path);
     } catch (_) {}
     if (mounted) Navigator.pop(context, true);
   }
@@ -1233,8 +1168,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   late VideoPlayerController _ctrl;
   bool _init = false;
   String? _err;
-  bool _showUI = true;
-  bool _busy = false;
+    bool _busy = false;
   bool _saved = false;
 
   @override
@@ -1323,46 +1257,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     );
     if (ok != true) return;
     try {
-      final f = File(widget.path);
-      if (await f.exists()) await f.delete();
+      await deleteMediaWithThumbnail(widget.path);
     } catch (_) {}
     if (mounted) Navigator.pop(context, true);
   }
-
-  Widget _glassBtn(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black.withValues(alpha: .42),
-          border: Border.all(color: Colors.white.withValues(alpha: .18)),
-        ),
-        child: Icon(icon, size: 20, color: Colors.white),
-      ),
-    );
-  }
-
-  Widget _action(IconData icon, String label, VoidCallback onTap, {Color? color, bool active = false}) {
-    final c = color ?? Colors.white.withValues(alpha: .82);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(active ? Icons.check_rounded : icon, size: 20, color: active ? const Color(0xFF3DD68C) : c),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c)),
-          ],
-        ),
-      ),
-    );
-  }
-
 
   @override
   Widget build(BuildContext context) {
@@ -1413,7 +1311,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   if (_init && _err == null)
                     ValueListenableBuilder<VideoPlayerValue>(
                       valueListenable: _ctrl,
-                      builder: (_, v, __) => Column(
+                      builder: (_, v, _) => Column(
                         children: [
                           VideoProgressIndicator(
                             _ctrl,
@@ -1559,7 +1457,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
     return ValueListenableBuilder<VideoPlayerValue>(
       valueListenable: _ctrl,
-      builder: (_, v, __) => GestureDetector(
+      builder: (_, v, _) => GestureDetector(
         onTap: () => setState(() {
           v.isPlaying ? _ctrl.pause() : _ctrl.play();
         }),

@@ -1,10 +1,10 @@
 {
-  "version": "3.3.8",
-  "build": "393",
-  "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.8.apk",
+  "version": "3.3.12",
+  "build": "399",
+  "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.12.apk",
   "releaseUrl": "https://github.com/chenyuken4068/shell-video/releases/latest",
-  "size": "60 MB",
-  "date": "2026-12-01",
+  "size": "28 MB",
+  "date": "2026-12-18",
   "notes": [
     [
       "1",
@@ -69,6 +69,10 @@
     [
       "16",
       "模板库新增机型：荣耀 Magic8 Pro Air、Magic8 RSR 保时捷设计、红米 K70（新增红米分组）、小米 15 Pro、小米 15 Ultra、小米 17 Ultra 徕卡版"
+    ],
+    [
+      "17",
+      "模板库新增小米 18 Fold（D 型屏：左右圆角分别裁切，已内置到 App 无需下载）"
     ]
   ]
 }

@@ -1554,6 +1554,41 @@
           "r": 82
         }
       }
+    },
+    "xiaomi_18fold": {
+      "name": "小米 18 Fold",
+      "zip": "xiaomi_18fold.zip",
+      "size": 798464,
+      "sha256": "f60b538fcd69c54e3a810b0f9efd68d0737b11449a1e9e5ecc578de0d812caa9",
+      "colors": {
+        "xiaomi_18fold_c1": {
+          "file": "xiaomi_18fold_c1.png",
+          "x": 221,
+          "y": 139,
+          "w": 1782,
+          "h": 2646,
+          "r": 24,
+          "r2": 215
+        },
+        "xiaomi_18fold_c2": {
+          "file": "xiaomi_18fold_c2.png",
+          "x": 221,
+          "y": 140,
+          "w": 1782,
+          "h": 2646,
+          "r": 24,
+          "r2": 224
+        },
+        "xiaomi_18fold_c3": {
+          "file": "xiaomi_18fold_c3.png",
+          "x": 221,
+          "y": 137,
+          "w": 1782,
+          "h": 2646,
+          "r": 24,
+          "r2": 221
+        }
+      }
     }
   }
 }

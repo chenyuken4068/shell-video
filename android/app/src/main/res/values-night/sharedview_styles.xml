@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sharedview_background">#0F1115</color>
+    <!-- SharedView Kit 目标页：深色模式使用应用深色底 -->
+    <style name="SharedViewTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/sharedview_background</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

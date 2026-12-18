@@ -14,12 +14,13 @@ class AppSettings {
   bool hardware;
   int fps; // 导出帧率；0 = 原帧率（用视频探测值）
   bool autoSaveBg; // 自动留存模板背景（色值/背景图/缩放偏移）
-  bool autoPickBg; // 自动取色：把素材首帧当背景（放大+模糊）
+  bool autoPickBg; // 自动取色：从素材首帧提取主色当背景（AuraPlayer 取色思路）
   bool bootAnim; // 开屏动画（启动时显示合成台原理图动画）
   String contentFit; // 画面合成方式：cover = 等比裁切（默认）/ stretch = 拉伸贴合
   String navGlass; // 底栏玻璃效果：matte = 柔光玻璃（默认）/ liquid = 液态玻璃
   double navGlassOpacity; // 液态玻璃通透度（越小越透），0.02 ~ 0.30
   String themeMode; // 背景模式：light = 白色（默认）/ dark = 黑色 / system = 跟随系统
+  String updateSource; // 版本更新源：proxy = 国内代理（默认）/ direct = GitHub 直连
   List<String> tplGroups; // 模板库分组顺序（空 = 用内置默认顺序）
   List<String> tplHidden; // 模板库被隐藏的分组
 
@@ -41,6 +42,7 @@ class AppSettings {
     this.navGlass = 'matte',
     this.navGlassOpacity = 0.02,
     this.themeMode = 'light',
+    this.updateSource = 'proxy',
     this.tplGroups = const [],
     this.tplHidden = const [],
     this.homeOrder = const [],
@@ -60,6 +62,7 @@ class AppSettings {
     String? navGlass,
     double? navGlassOpacity,
     String? themeMode,
+    String? updateSource,
     List<String>? tplGroups,
     List<String>? tplHidden,
     List<String>? homeOrder,
@@ -77,6 +80,7 @@ class AppSettings {
       navGlass: navGlass ?? this.navGlass,
         navGlassOpacity: navGlassOpacity ?? this.navGlassOpacity,
         themeMode: themeMode ?? this.themeMode,
+        updateSource: updateSource ?? this.updateSource,
         tplGroups: tplGroups ?? this.tplGroups,
         tplHidden: tplHidden ?? this.tplHidden,
         homeOrder: homeOrder ?? this.homeOrder,
@@ -112,6 +116,7 @@ class AppSettings {
         'navGlass': navGlass,
         'navGlassOpacity': navGlassOpacity,
         'themeMode': themeMode,
+        'updateSource': updateSource,
         'tplGroups': tplGroups,
         'tplHidden': tplHidden,
     'homeOrder': homeOrder,
@@ -130,6 +135,7 @@ class AppSettings {
       navGlass: j['navGlass'] as String? ?? 'matte',
         navGlassOpacity: (j['navGlassOpacity'] as num?)?.toDouble() ?? 0.02,
         themeMode: j['themeMode'] as String? ?? 'light',
+        updateSource: j['updateSource'] as String? ?? 'proxy',
         tplGroups:
             (j['tplGroups'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         tplHidden:

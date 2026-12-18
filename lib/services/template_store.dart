@@ -106,6 +106,7 @@ class TemplateStore {
         'screenW': spec['w'],
         'screenH': spec['h'],
         'cornerR': spec['r'],
+        'cornerR2': spec['r2'] ?? 0,
         'builtIn': true,
         'isTransparent': spec['transparent'] == true,
       });
@@ -135,6 +136,7 @@ class TemplateStore {
             final spec = byId[e['id']];
             if (spec == null) continue;                 // 用户导入的模板不动
             final changedCal = (e['screenX'] != spec['x']) ||
+                ((e['cornerR2'] ?? 0) != (spec['r2'] ?? 0)) ||
                 (e['screenY'] != spec['y']) ||
                 (e['screenW'] != spec['w']) ||
                 (e['screenH'] != spec['h']) ||
@@ -144,6 +146,7 @@ class TemplateStore {
             e['screenW'] = spec['w'];
             e['screenH'] = spec['h'];
             e['cornerR'] = spec['r'];
+            e['cornerR2'] = spec['r2'] ?? 0;
             if (changedCal) n++;
           }
           if (n > 0) {

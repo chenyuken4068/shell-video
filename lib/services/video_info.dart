@@ -27,9 +27,12 @@ class VideoInfo {
   }
 
   String get durationLabel {
-    final m = durationSeconds ~/ 60;
-    final s = durationSeconds % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toStringAsFixed(0).padLeft(2, '0')}';
+    final totalSeconds = durationSeconds.isFinite
+        ? durationSeconds.clamp(0.0, 359999.0).round()
+        : 0;
+    final m = totalSeconds ~/ 60;
+    final s = totalSeconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
 

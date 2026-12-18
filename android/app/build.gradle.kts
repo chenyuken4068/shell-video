@@ -26,7 +26,8 @@ android {
 
     defaultConfig {
         applicationId = "com.daike.shell_video_app"
-        minSdk = flutter.minSdkVersion
+        // 金标联盟 SharedView Kit（一镜到底）要求 minSdk 26
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -37,6 +38,14 @@ android {
             // 去掉 x86_64（模拟器）+ armeabi-v7a（32 位），APK 约缩小 84MB
             abiFilters.clear()
             abiFilters.addAll(listOf("arm64-v8a"))
+        }
+    }
+
+    // 压缩 APK 内的 native 库（libflutter / libapp / FFmpeg 等），
+    // 安装时由系统解压；不影响运行逻辑，可显著减小 APK 体积。
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
@@ -67,6 +76,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 金标联盟 SharedView Kit（应用内共享元素 / 一镜到底），运行期由手机厂商 ROM 提供实现
+    implementation(files("libs/sharedview-kit-1.0.0.5.aar"))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

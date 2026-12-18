@@ -1,12 +1,9 @@
 import '../theme/app_theme.dart';
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import 'sdf_glass_nav.dart';
 import 'package:flutter_liquid_glass_kit/flutter_liquid_glass_kit.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../screens/home_screen.dart';
 import '../screens/library_screen.dart';
@@ -49,46 +46,6 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     gTab.addListener(_onGlobalTab);
-    _checkFirstLaunch();
-  }
-
-  /// 首次启动（或升级后）弹一次更新日志
-  Future<void> _checkFirstLaunch() async {
-    try {
-      final docs = await getApplicationDocumentsDirectory();
-      final mark = File('${docs.path}/shell_video_app/changelog_3.2.0.txt');
-      if (await mark.exists()) return;
-      await mark.create(recursive: true);
-      await Future.delayed(const Duration(milliseconds: 800));
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('新版本 3.2.0'),
-          content: const SingleChildScrollView(
-            child: Text(
-              '【3.0.0 新功能】\n'
-              '· 预览区固定：下方控件（方向按钮等）随滚动上滑，预览不再被操作区遮挡\n'
-              '· 新增透明模板标定体系\n'
-              '· 新增背景系统：透明模板可叠加背景导出，也可单独导出背景\n'
-              '· 新增背景画布比例：9:16、3:4、1:√2 等尺寸\n'
-              '· 新增生成屏占比：可调节手机壳图尺寸大小\n'
-              '· 新增导出帧率：24/30/48/60/90/120 可选\n\n'
-              '【3.1.0 优化】\n'
-              '· 优化 App 稳定性，提升流畅度\n'
-              '· 优化 Tab 栏玻璃效果，新增柔光玻璃和液态玻璃效果，可在我的页面切换\n'
-              '· 模型库合入更多机型模板（该服务由坐忘流年支持）\n\n'
-              '【致谢】\n'
-              '感谢酷安大佬「坐忘流年」的 Bug 反馈与创意支持！',
-              style: TextStyle(fontSize: 13.5, height: 1.5),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('知道了')),
-          ],
-        ),
-      );
-    } catch (_) {}
   }
 
   @override
@@ -108,13 +65,7 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() => _tab = i);
   }
 
-  static const _tabs = [
-    (label: '创作', icon: Icons.add_box_outlined, iconOn: Icons.add_box),
-    (label: '图库', icon: Icons.video_library_outlined, iconOn: Icons.video_library),
-    (label: '我的', icon: Icons.person_outline, iconOn: Icons.person),
-  ];
-
-  @override
+    @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: Listenable.merge(
             <Listenable>[gNavGlass, gNavGlassOpacity, gThemeMode]),

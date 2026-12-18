@@ -455,10 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
 
-  @override
-
-
-  Widget _card_create() {
+  Widget _cardCreate() {
     return _homeCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,7 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
   }
 
-  Widget _card_newShell() {
+  Widget _cardNewShell() {
     return _homeCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -524,7 +521,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
   }
 
-  Widget _card_tplLib() {
+  Widget _cardTplLib() {
     return _homeCard(
                       child: _linkRow(
                         icon: Icons.grid_view_outlined,
@@ -535,7 +532,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
   }
 
-  Widget _card_bgLib() {
+  Widget _cardBgLib() {
     return _homeCard(
                         child: _linkRow(
                           icon: Icons.wallpaper_outlined,
@@ -549,7 +546,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
   }
 
-  Widget _card_recent() {
+  Widget _cardRecent() {
     return _homeCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,11 +584,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final order = gHomeOrder.value.isEmpty ? kDefaultHomeOrder : gHomeOrder.value;
     final hidden = gHomeHidden.value;
     final map = <String, Widget>{
-      'create': _card_create(),
-      'newShell': _card_newShell(),
-      'tplLib': _card_tplLib(),
-      'bgLib': _card_bgLib(),
-      'recent': _card_recent(),
+      'create': _cardCreate(),
+      'newShell': _cardNewShell(),
+      'tplLib': _cardTplLib(),
+      'bgLib': _cardBgLib(),
+      'recent': _cardRecent(),
     };
     final out = <Widget>[];
     for (final k in order) {
@@ -599,9 +596,34 @@ class _HomeScreenState extends State<HomeScreen> {
       if (out.isNotEmpty) out.add(const SizedBox(height: 14));
       out.add(map[k]!);
     }
+    if (out.isEmpty) {
+      return [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: [
+              Icon(Icons.visibility_off_outlined, color: AppColors.textSub),
+              const SizedBox(height: 12),
+              const Text('创作卡片已全部隐藏',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('可在「我的 → 设置 → 创作页排序」中恢复',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: AppColors.textSub)),
+            ],
+          ),
+        ),
+      ];
+    }
     return out;
   }
 
+  @override
   Widget build(BuildContext context) {
 
     return Stack(

@@ -16,7 +16,8 @@ import 'app_log.dart';
 class HdColor {
   final String file;
   final int x, y, w, h, r;
-  const HdColor(this.file, this.x, this.y, this.w, this.h, this.r);
+  final int r2; // 右侧圆角（D 型屏），缺省 0 = 同 r
+  const HdColor(this.file, this.x, this.y, this.w, this.h, this.r, [this.r2 = 0]);
 
   factory HdColor.fromJson(Map<String, dynamic> j) => HdColor(
         j['file'] as String,
@@ -25,6 +26,7 @@ class HdColor {
         (j['w'] as num).toInt(),
         (j['h'] as num).toInt(),
         (j['r'] as num).toInt(),
+        (j['r2'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -53,7 +55,7 @@ class HdModel {
 ///   { repo, tag, models: { 机型key: {name, zip, sha256, size, colors: {模板id: {file,x,y,w,h,r}}} } }
 ///
 /// zip 放在 GitHub Release 附件，按机型下载；下载后解压到
-///   <documents>/hd_templates/<机型key>/<模板id>.png
+///   `<documents>/hd_templates/<机型key>/<模板id>.png`
 class HdTemplates {
   HdTemplates._();
 
@@ -178,21 +180,27 @@ class HdTemplates {
       screenW: c.w,
       screenH: c.h,
       cornerR: c.r,
+      cornerR2: c.r2,
       builtIn: true,
-      isTransparent: false,
+      // 官方高清壳图屏幕区本身是透明挖孔，按透明模板合成（可叠加背景）
+      isTransparent: true,
     );
   }
 
   /// 读 PNG 宽高（前 24 字节）
   static (int, int)? _pngSize(File f) {
     try {
-      final b = f.openSync().readSync(24);
-      f.openSync().closeSync();
-      if (b.length < 24) return null;
-      final w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
-      final h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
-      if (w <= 0 || h <= 0) return null;
-      return (w, h);
+      final raf = f.openSync();
+      try {
+        final b = raf.readSync(24);
+        if (b.length < 24) return null;
+        final w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+        final h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+        if (w <= 0 || h <= 0) return null;
+        return (w, h);
+      } finally {
+        raf.closeSync();
+      }
     } catch (_) {
       return null;
     }
@@ -205,7 +213,7 @@ class HdTemplates {
     if (_progress.containsKey(modelKey)) return false;
     _progress[modelKey] = 0;
     tick.value++;
-    final zipFile = File(p.join(_root!.path, '${modelKey}.zip'));
+    final zipFile = File(p.join(_root!.path, '$modelKey.zip'));
     try {
       final bytes = await _fetchWithFallback(m.zip, m.size, (got) {
         final total = m.size > 0 ? m.size : got;

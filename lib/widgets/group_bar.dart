@@ -1,8 +1,8 @@
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import 'app_glass.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 /// 模板库「分组悬浮底栏」
@@ -366,7 +366,7 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? (dark ? Colors.white : Colors.black87)
+                ? (dark ? const Color(0xFF4A90FF) : AppColors.accent)
                 : (dark ? Colors.white.withValues(alpha: .10) : Colors.black.withValues(alpha: .06)),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -381,8 +381,8 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: selected
-                  ? (dark ? const Color(0xFF111214) : Colors.white)
-                  : (dark ? Colors.white : const Color(0xFF1C1D22)),
+                  ? Colors.white
+                  : (dark ? Colors.white : const Color(0xFF111214)),
             ),
           ),
         ),
@@ -412,8 +412,8 @@ class _GroupBarState extends State<GroupBar> with SingleTickerProviderStateMixin
     required IconData icon,
   }) {
     final fg = dark
-        ? (selected ? Colors.white : Colors.white.withValues(alpha: .62))
-        : (selected ? const Color(0xFF111214) : Colors.black.withValues(alpha: .55));
+        ? (selected ? const Color(0xFF4A90FF) : Colors.white)
+        : (selected ? AppColors.accent : const Color(0xFF111214));
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [

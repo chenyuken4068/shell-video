@@ -6,7 +6,6 @@ import 'package:ffmpeg_kit_flutter_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_video/return_code.dart';
 
 import '../models/shell_template.dart';
-import 'app_settings.dart';
 import 'app_log.dart';
 import 'corner_mask.dart';
 import 'image_utils.dart';
@@ -17,6 +16,25 @@ enum Quality { original, p1080, p720 }
 
 /// FFmpeg 合成引擎：视频合入手机壳
 class Composer {
+  /// 把 Flutter ARGB 色值转换为 FFmpeg color 滤镜参数。
+  /// 保留旧版 white/black/transparent 字符串兼容性由 [_resolveBackground] 处理。
+  static String colorToFfmpeg(int argb) {
+    final a = (argb >> 24) & 0xFF;
+    if (a == 0) return 'black@0.0';
+    final rgb = argb & 0xFFFFFF;
+    return '0x${rgb.toRadixString(16).padLeft(6, '0')}';
+  }
+
+  static String _resolveBackground(String background) {
+    if (background == 'white' || background == 'black') return background;
+    if (background == 'transparent') return 'black@0.0';
+    if (RegExp(r'^0x[0-9a-fA-F]{6}$').hasMatch(background) ||
+        background == 'black@0.0') {
+      return background;
+    }
+    return 'white';
+  }
+
   /// 合成带壳视频
   /// [onProgress] 0.0 ~ 1.0
   /// [ratio] 屏占比：屏幕占成品画布比例（<1 时画布=屏幕/ratio 四周留白，默认 1=原壳尺寸）
@@ -58,13 +76,10 @@ class Composer {
   int contentQuarterTurns = 0,
 }) async {
     // 视频合成：R 角裁切（贴合壳圆角防裸露）+ 画面四边各裁 2px 去边缘绿线
-    final maskPath = await CornerMask.ensure(
-        template.screenW, template.screenH, template.cornerR);
+    final maskPath = await _maskFor(template, template.screenW, template.screenH, 1.0);
 
     // 背景透明：画布用全透明色（PNG 输出保留 alpha），否则会变成白底
-    final bgColor = background == 'white'
-        ? 'white'
-        : (background == 'black' ? 'black' : 'black@0.0');
+    final bgColor = _resolveBackground(background);
     final duration = info.durationSeconds.isFinite && info.durationSeconds > 0
         ? info.durationSeconds
         : 60.0;
@@ -76,8 +91,11 @@ class Composer {
 
     final scaleQuality = switch (quality) {
       Quality.original => 'trunc(iw/2)*2:trunc(ih/2)*2',
-      Quality.p1080 => '-2:1920',
-      Quality.p720 => '-2:1280',
+      // videoTemplate 已按短边缩模板；这里只按长边封顶且不向上放大。
+      Quality.p1080 =>
+        landscape ? 'min(iw\\,1920):-2' : '-2:min(ih\\,1920)',
+      Quality.p720 =>
+        landscape ? 'min(iw\\,1280):-2' : '-2:min(ih\\,1280)',
     };
 
     // 画布：默认 = 壳图 + 四周各扩短边1%（合计2%）外扩区背景色；
@@ -87,7 +105,7 @@ class Composer {
     final shellPad = (template.screenW * 0.06).round();
     final shellW = template.screenW + shellPad * 2;
     final shellH = template.screenH + shellPad * 2;
-    var cw, ch, ccx, ccy;
+    var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
       var bh = shellH / ratio * 1.1;
@@ -106,10 +124,10 @@ class Composer {
       if (ch.isOdd) ch += 1;
       // 壳（= 屏幕框每边外扩 shellPad）在画布居中 → 反推壳图左上角位置
       ccx = (((cw - shellW) / 2).round() - (template.screenX - shellPad) + shellDx).round();
-    _logGeom('视频合成', template, cw, ch, ccx, ccy,
-        shellDx: shellDx, shellDy: shellDy,
-        extra: 'ratio=$ratio canvasRatio=$canvasRatio bg=$background');
       ccy = (((ch - shellH) / 2).round() - (template.screenY - shellPad) + shellDy).round();
+      _logGeom('视频合成', template, cw, ch, ccx, ccy,
+          shellDx: shellDx, shellDy: shellDy,
+          extra: 'ratio=$ratio canvasRatio=$canvasRatio bg=$background');
     }
 
     final filter = StringBuffer()
@@ -206,6 +224,21 @@ class Composer {
     } catch (_) {}
   }
 
+  /// 遮罩：D 型屏（有独立右侧圆角）用壳图真实 alpha 外框裁切；其它用圆角遮罩
+  static Future<String> _maskFor(ShellTemplate t, int outW, int outH, double k) async {
+    if (t.cornerR2 > 0) {
+      // D 型屏：用壳图屏幕孔的真实 alpha 当遮罩（= 真实 r 角轮廓，绝不溢出）
+      final m = await CornerMask.fromCaseImage(
+          t.casePath, t.screenX, t.screenY, t.screenW, t.screenH, outW, outH);
+      if (m.isNotEmpty) return m;
+    }
+    final rl = (t.cornerR * k).round();
+    final rr = (t.rightCornerR * k).round();
+    return CornerMask.ensure(outW, outH, rl, rr);
+  }
+
+
+
   /// 抽取 [atSecond] 时刻合成一张带壳截图
   static Future<String> composeScreenshot({
   /// true = 拉伸贴合屏幕孔（不保持宽高比）
@@ -227,12 +260,9 @@ class Composer {
     double bgDy = 0,
     int contentQuarterTurns = 0,
 }) async {
-    final maskPath = await CornerMask.ensure(
-        template.screenW, template.screenH, template.cornerR);
+    final maskPath = await _maskFor(template, template.screenW, template.screenH, 1.0);
     // 背景透明：画布用全透明色（PNG 输出保留 alpha），否则会变成白底
-    final bgColor = background == 'white'
-        ? 'white'
-        : (background == 'black' ? 'black' : 'black@0.0');
+    final bgColor = _resolveBackground(background);
 
     // 画布：默认 = 壳 + 四周各扩短边1%；屏占比模式 = 屏幕/ratio，壳居中
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
@@ -240,7 +270,7 @@ class Composer {
     final shellPad = (template.screenW * 0.06).round();
     final shellW = template.screenW + shellPad * 2;
     final shellH = template.screenH + shellPad * 2;
-    var cw, ch, ccx, ccy;
+    var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
       var bh = shellH / ratio * 1.1;
@@ -366,18 +396,16 @@ class Composer {
     final sr = math.max(0, (template.cornerR * k).round());
 
     // 与视频合成一致：R 角裁切 + 四边裁 2px + 画布外扩 2% 白底
-    final maskPath = await CornerMask.ensure(sw, sh, sr);
+    final maskPath = await _maskFor(template, sw, sh, k);
     // 背景透明：画布用全透明色（PNG 输出保留 alpha），否则会变成白底
-    final bgColor = background == 'white'
-        ? 'white'
-        : (background == 'black' ? 'black' : 'black@0.0');
+    final bgColor = _resolveBackground(background);
 
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     // （ratio = 设计壳缩放 25%~100%：100% 时壳占画布 91%，四周留 10% 余量不会出框）
     final shellPad = (sw * 0.06).round();
     final shellW = sw + shellPad * 2;
     final shellH = sh + shellPad * 2;
-    var cw, ch, ccx, ccy;
+    var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
       var bh = shellH / ratio * 1.1;
@@ -508,7 +536,7 @@ class Composer {
     final h = (t.caseHeight * k).round();
     final dir = Directory('${Directory.systemTemp.path}/shell_boost');
     if (!dir.existsSync()) dir.createSync(recursive: true);
-    final out = File('${dir.path}/${t.id}_${w}.png');
+    final out = File('${dir.path}/${t.id}_$w.png');
     if (!out.existsSync()) {
       final cmd = [
         '-y', '-i', _q(t.casePath),
@@ -560,8 +588,7 @@ class Composer {
       Quality.p1080 => 1080.0,
       Quality.p720 => 720.0,
     };
-    // 原画档：完全不缩放模板（避免壳图二次重采样变软）
-    if (quality == Quality.original) return 1.0;
+    // 原画档保留模板，但与 videoTemplate 一样受编码器 4096 长边安全上限约束。
     var q = short <= target ? 1.0 : target / short;
     final d = math.max(bw, bh) * q;
     if (d > 4096) q = 4096 / math.max(bw, bh);
@@ -586,16 +613,7 @@ class Composer {
     } else {
       bw = bh * cr;
     }
-    final short = math.min(bw, bh);
-    // 按导出设置选档位：原画 = 不缩小；1080P / 720P = 画布短边封顶
-    final target = switch (quality) {
-      Quality.original => double.infinity,
-      Quality.p1080 => 1080.0,
-      Quality.p720 => 720.0,
-    };
-    var q = short <= target ? 1.0 : target / short;
-    // 高度超过 4096 时硬件编码器容易出横线 → 再压一档
-    if (math.max(bw, bh) * q > 4096) q = 4096 / math.max(bw, bh);
+    final q = qFor(t, quality);
     final targetScreenW = t.screenW * q;
     lastTemplateQ = q;
     AppLog.i('[视频模板] 档位=${quality.name} 画布 ${bw.round()}x${bh.round()} q=${q.toStringAsFixed(3)}');
@@ -778,7 +796,7 @@ class Composer {
     // 没有内容就没有视频可编，按单帧输出
     final asVideo = isVideo && hasContent;
     // 遮罩圆弧统一外扩 5px（防白边）；溢出由外壳盖住（外壳最后画）
-    final maskPath = await CornerMask.ensure(sw, sh, template.cornerR);
+    final maskPath = await _maskFor(template, sw, sh, 1.0);
 
     // 画布 = 屏幕区 / 屏占比，四周等宽留白（偶数化）；可选画布宽高比调整
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」

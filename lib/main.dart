@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 
 import 'services/app_log.dart';
 import 'services/app_settings.dart';
+import 'services/shared_view.dart';
+// 让 AOT 编译把 SharedView 目标页入口纳入程序；函数上的 vm:entry-point 防止被裁剪
+// ignore: unused_import
+import 'shared_view_main.dart';
 import 'theme/app_theme.dart';
 
 import 'widgets/boot_splash.dart';
@@ -13,6 +17,8 @@ import 'services/template_store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppLog.install();
+  // 预热金标联盟 SharedView Kit 支持状态（不支持时模板卡点击直接回退普通跳转）
+  SharedViewBridge.warmUp();
 
   // ① 先读设置（独立 try：模板库初始化失败也不能让设置回默认）
   try {

@@ -8,7 +8,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_log.dart';
+import '../services/app_settings.dart';
 import '../theme/app_theme.dart';
+import '../widgets/anchored_glass_menu.dart';
 import '../widgets/liquid_glass.dart';
 
 /// 远程更新清单地址（多源容错，国内网络自动降级）
@@ -42,6 +44,30 @@ String proxiedUrl(String url) {
 /// 兜底：远程清单拉取失败时视为已是最新（留空 = 不提示更新）
 const String kRemoteLatestVersion = '';
 
+int compareAppVersions(String a, String b) {
+  final pa = RegExp(r'\d+').allMatches(a).map((m) => int.parse(m.group(0)!)).toList();
+  final pb = RegExp(r'\d+').allMatches(b).map((m) => int.parse(m.group(0)!)).toList();
+  final length = pa.length > pb.length ? pa.length : pb.length;
+  for (var i = 0; i < length; i++) {
+    final av = i < pa.length ? pa[i] : 0;
+    final bv = i < pb.length ? pb[i] : 0;
+    if (av != bv) return av.compareTo(bv);
+  }
+  return 0;
+}
+
+bool isRemoteUpdateAvailable({
+  required String currentVersion,
+  required String currentBuild,
+  required String remoteVersion,
+  required String remoteBuild,
+}) {
+  if (currentVersion.isEmpty || remoteVersion.isEmpty) return false;
+  final versionResult = compareAppVersions(remoteVersion, currentVersion);
+  if (versionResult != 0) return versionResult > 0;
+  return (int.tryParse(remoteBuild) ?? 0) > (int.tryParse(currentBuild) ?? 0);
+}
+
 /// 版本更新页（二级页面）：参考 ColorOS / HyperOS 更新页
 /// 两种状态：有新版本（Hero + 更新内容 + 立即更新）/ 已是最新（勾 + 版本信息 + 检查更新）
 class UpdateScreen extends StatefulWidget {
@@ -56,10 +82,10 @@ class _UpdateScreenState extends State<UpdateScreen> {
   String _current = '';
   String _build = '';
   String _latest = '';
+  String _latestBuild = '';
   String _lastCheck = '';
   String _apkUrl = '';
-  String _size = '';
-  List<(String, String)> _remoteNotes = const [];
+    List<(String, String)> _remoteNotes = const [];
   bool _netError = false;
 
   /// 当前版本更新内容（内置 changelog：新增 / 优化 / 修复）
@@ -73,20 +99,63 @@ class _UpdateScreenState extends State<UpdateScreen> {
     ('修复', '若干细节问题'),
   ];
 
-  bool get _hasUpdate =>
-      _latest.isNotEmpty && _current.isNotEmpty && _latest != _current;
+  bool get _hasUpdate => isRemoteUpdateAvailable(
+        currentVersion: _current,
+        currentBuild: _build,
+        remoteVersion: _latest,
+        remoteBuild: _latestBuild,
+      );
 
   @override
   void initState() {
     super.initState();
-    _check();
+    _loadSourceAndCheck();
   }
 
   String _lastSource = '';
+  /// 更新源：proxy = 国内代理（默认）/ direct = GitHub 直连
+  String _source = 'proxy';
 
-  /// 依次尝试多个源拉取版本清单；全部失败返回 null
+  Future<void> _loadSourceAndCheck() async {
+    try {
+      final s = await SettingsStore().load();
+      _source = s.updateSource == 'direct' ? 'direct' : 'proxy';
+    } catch (_) {}
+    await _check();
+  }
+
+  Future<void> _setSource(String v) async {
+    if (_source == v) return;
+    setState(() => _source = v);
+    try {
+      final store = SettingsStore();
+      final s = await store.load();
+      await store.save(s.copyWith(updateSource: v));
+    } catch (e) {
+      AppLog.i('保存更新源失败: $e');
+    }
+    await _check();
+  }
+
+  /// 按当前更新源拉取版本清单；全部失败返回 null
   Future<Map<String, dynamic>?> _fetchManifest() async {
-    // ① GitHub 内容 API（国内可达，返回 base64 内容）
+    // GitHub 直连：只走 raw.githubusercontent.com（海外/直连网络）
+    if (_source == 'direct') {
+      try {
+        final body = await _get(kVersionJsonUrl);
+        if (body != null) {
+          final m = jsonDecode(body);
+          if (m is Map<String, dynamic>) {
+            _lastSource = 'raw直连';
+            return m;
+          }
+        }
+      } catch (e) {
+        AppLog.i('raw直连 失败: $e');
+      }
+      return null;
+    }
+    // 国内代理：GitHub 内容 API → jsDelivr CDN → gh-proxy 代理 raw
     try {
       final body = await _get(_apiContentsUrl(), headers: {
         'Accept': 'application/vnd.github+json',
@@ -122,18 +191,18 @@ class _UpdateScreenState extends State<UpdateScreen> {
         AppLog.i('$host 失败: $e');
       }
     }
-    // ③ raw 直连（海外兜底）
+    // ③ gh-proxy 代理 raw（国内兜底）
     try {
-      final body = await _get(kVersionJsonUrl);
+      final body = await _get('https://gh-proxy.com/$kVersionJsonUrl');
       if (body != null) {
         final m = jsonDecode(body);
         if (m is Map<String, dynamic>) {
-          _lastSource = 'raw';
+          _lastSource = 'gh-proxy';
           return m;
         }
       }
     } catch (e) {
-      AppLog.i('raw 失败: $e');
+      AppLog.i('gh-proxy raw 失败: $e');
     }
     return null;
   }
@@ -174,16 +243,16 @@ class _UpdateScreenState extends State<UpdateScreen> {
     // 拉取 GitHub 上的 version.json（失败则视为已是最新）
     String latest = kRemoteLatestVersion.isEmpty ? cur : kRemoteLatestVersion;
     String apkUrl = '';
-    String size = '';
-    List<(String, String)> notes = const [];
+    String remoteBuild = '';
+        List<(String, String)> notes = const [];
     final m = await _fetchManifest();
     if (m != null) {
       latest = (m['version'] as String?)?.trim().isNotEmpty == true
           ? m['version'] as String
           : latest;
       apkUrl = (m['apkUrl'] as String?) ?? '';
-      size = (m['size'] as String?) ?? '';
-      final raw = m['notes'];
+      remoteBuild = (m['build'] ?? '').toString();
+            final raw = m['notes'];
       if (raw is List) {
         notes = raw
             .whereType<List>()
@@ -201,9 +270,9 @@ class _UpdateScreenState extends State<UpdateScreen> {
       _current = cur;
       _build = build;
       _latest = latest;
+      _latestBuild = remoteBuild;
       _apkUrl = apkUrl;
-      _size = size;
-      _remoteNotes = notes;
+            _remoteNotes = notes;
       _lastCheck = _netError ? '网络不可用' : '刚刚';
       _checking = false;
       AppLog.i('更新检查: 当前=$cur 远程=$latest 网络错误=$_netError');
@@ -261,10 +330,8 @@ class _UpdateScreenState extends State<UpdateScreen> {
                     children: [
                       _hero(),
                       _changelogCard(),
-                      if (!_hasUpdate) ...[
-                        const SizedBox(height: 4),
-                        _versionCard(),
-                      ],
+                      const SizedBox(height: 4),
+                      _versionCard(),
                       const SizedBox(height: 60),
                     ],
                   ),
@@ -511,8 +578,79 @@ class _UpdateScreenState extends State<UpdateScreen> {
           _infoRow('最新版本', _latest),
           _divider(),
           _infoRow('上次检查', _lastCheck),
+          _divider(),
+          _sourceRow(),
         ],
       ),
+    );
+  }
+
+  /// 更新源切换：显示当前源，点击弹出与模板库三点一致的锚定玻璃菜单，选中项打勾
+  Widget _sourceRow() {
+    final label = _source == 'direct' ? 'GitHub 直连' : '国内代理';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          const Text('更新源',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          const Spacer(),
+          Builder(
+            builder: (btnCtx) => GestureDetector(
+              key: const Key('update-source-anchor'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _showSourceMenu(btnCtx),
+              child: Container(
+                height: 30,
+                padding: const EdgeInsets.only(left: 11, right: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.accent.withValues(alpha: .08),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: .18),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.expand_more_rounded,
+                        size: 17, color: AppColors.accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSourceMenu(BuildContext anchorContext) async {
+    await showAnchoredGlassMenu(
+      anchorContext: anchorContext,
+      items: [
+        AnchoredMenuItem(
+          icon: Icons.cloud_outlined,
+          label: '国内代理',
+          checked: _source == 'proxy',
+          onTap: () => _setSource('proxy'),
+        ),
+        AnchoredMenuItem(
+          icon: Icons.language_rounded,
+          label: 'GitHub 直连',
+          checked: _source == 'direct',
+          onTap: () => _setSource('direct'),
+        ),
+      ],
     );
   }
 
@@ -539,10 +677,10 @@ class _UpdateScreenState extends State<UpdateScreen> {
     return GestureDetector(
       onTap: has
           ? () async {
-              final url = _apkUrl.isNotEmpty
-                  ? proxiedUrl(_apkUrl)
-                  : proxiedUrl(
-                      'https://github.com/chenyuken4068/shell-video/releases/latest');
+              final raw = _apkUrl.isNotEmpty
+                  ? _apkUrl
+                  : 'https://github.com/chenyuken4068/shell-video/releases/latest';
+              final url = _source == 'direct' ? raw : proxiedUrl(raw);
               try {
                 final ok = await launchUrl(Uri.parse(url),
                     mode: LaunchMode.externalApplication);
@@ -575,20 +713,12 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 ),
               ],
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(has ? Icons.download_rounded : Icons.refresh_rounded,
-                    size: 18, color: Colors.white),
-                const SizedBox(width: 8),
-                Text(
-                  has ? '下载更新' : '检测更新',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800),
-                ),
-              ],
+            child: Text(
+              has ? '下载更新' : '检测更新',
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800),
             ),
           ),
         ),

@@ -216,8 +216,7 @@ class _MediaCardState extends State<MediaCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isVideo = widget.item.type != 'image';
-    return GestureDetector(
+        return GestureDetector(
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       child: ClipRRect(

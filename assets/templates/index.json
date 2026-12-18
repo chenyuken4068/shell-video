@@ -10,7 +10,7 @@
       "w": 1198,
       "h": 2670,
       "r": 119,
-      "transparent": false
+      "transparent": true
     },
     {
       "id": "xiaomi17pro",
@@ -21,7 +21,43 @@
       "w": 1195,
       "h": 2599,
       "r": 185,
-      "transparent": false
+      "transparent": true
+    },
+    {
+      "id": "xiaomi_18fold_c1",
+      "name": "小米 18 Fold 暖金白",
+      "file": "xiaomi_18fold_c1.png",
+      "x": 221,
+      "y": 139,
+      "w": 1782,
+      "h": 2646,
+      "r": 24,
+      "r2": 215,
+      "transparent": true
+    },
+    {
+      "id": "xiaomi_18fold_c2",
+      "name": "小米 18 Fold 西野红",
+      "file": "xiaomi_18fold_c2.png",
+      "x": 221,
+      "y": 140,
+      "w": 1782,
+      "h": 2646,
+      "r": 24,
+      "r2": 224,
+      "transparent": true
+    },
+    {
+      "id": "xiaomi_18fold_c3",
+      "name": "小米 18 Fold 黑色",
+      "file": "xiaomi_18fold_c3.png",
+      "x": 221,
+      "y": 137,
+      "w": 1782,
+      "h": 2646,
+      "r": 24,
+      "r2": 221,
+      "transparent": true
     }
   ]
 }

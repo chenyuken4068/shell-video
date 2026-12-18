@@ -39,7 +39,7 @@ void main() {
       a.addFile(ArchiveFile(imageEntry, image.length, image));
     }
     final out = File(p.join(tmp.path, 'pack_${DateTime.now().microsecondsSinceEpoch}.zip'));
-    await out.writeAsBytes(ZipEncoder().encode(a)!);
+    await out.writeAsBytes(ZipEncoder().encode(a));
     return out.path;
   }
 

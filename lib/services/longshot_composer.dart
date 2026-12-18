@@ -59,6 +59,7 @@ class LongshotComposer {
       screenH: screenH,
       contentH: contentH,
       cornerR: template.cornerR * s,
+      cornerR2: template.rightCornerR * s,
       caseW: W,
       caseH: H,
     );
@@ -157,9 +158,13 @@ class LongshotComposer {
       L.contentH,
     );
     canvas.save();
-    canvas.clipRRect(ui.RRect.fromRectAndRadius(
+    // D 型屏：左圆角 = cornerR，右圆角 = cornerR2
+    canvas.clipRRect(ui.RRect.fromRectAndCorners(
       dst,
-      ui.Radius.circular(L.cornerR),
+      topLeft: ui.Radius.circular(L.cornerR),
+      bottomLeft: ui.Radius.circular(L.cornerR),
+      topRight: ui.Radius.circular(L.cornerR2),
+      bottomRight: ui.Radius.circular(L.cornerR2),
     ));
     canvas.drawImageRect(
       content,
@@ -222,6 +227,7 @@ class LongshotLayout {
   final double screenH;
   final double contentH;
   final double cornerR;
+  final double cornerR2;
   final double caseW;
   final double caseH;
 
@@ -238,6 +244,7 @@ class LongshotLayout {
     required this.screenH,
     required this.contentH,
     required this.cornerR,
+    required this.cornerR2,
     required this.caseW,
     required this.caseH,
   });

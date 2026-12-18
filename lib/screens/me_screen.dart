@@ -137,145 +137,22 @@ class _MeScreenState extends State<MeScreen> {
 
 
 
-  Future<void> _editSettings() async {
-
-    final result = await showModalBottomSheet<AppSettings>(
-
-      context: context,
-
-      isScrollControlled: true,
-
-      backgroundColor: Colors.transparent,
-
-      builder: (_) => _SettingsSheet(initial: _settings),
-
-    );
-
-    if (result == null) return;
-
-    await SettingsStore().save(result);
-
-    if (!mounted) return;
-
-    setState(() => _settings = result);
-
-  }
-
-
-
-  /// 通用设置：底栏玻璃效果（含通透度 + 玻璃参考块）/ 背景模式
-
-  /// 打开「设置」二级页面
+    /// 打开「设置」二级页面
   void _openSettings() {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => _SettingsScreen(initial: _settings),
       ),
-    ).then((v) async {
-      if (v is AppSettings && mounted) {
-        setState(() => _settings = v);
-      }
+    ).then((_) async {
+      final fresh = await SettingsStore().load();
+      if (mounted) setState(() => _settings = fresh);
     });
   }
 
-  Future<void> _editGeneral() async {
-
-    final result = await showModalBottomSheet<AppSettings>(
-
-      context: context,
-
-      isScrollControlled: true,
-
-      backgroundColor: Colors.transparent,
-
-      builder: (_) => _GeneralSheet(initial: _settings),
-
-    );
-
-    if (result == null) return;
-
-    // 即时生效
-
-    gNavGlass.value = result.navGlass;
-
-    gNavGlassOpacity.value = result.navGlassOpacity;
-    gThemeMode.value = AppTheme.parse(result.themeMode);
-
-    await SettingsStore().save(result);
-
-    if (!mounted) return;
-
-    setState(() => _settings = result);
-
-  }
 
 
-
-  void _showChangelog() {
-
-    showDialog(
-
-      context: context,
-
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFFFCFDFF),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-
-        title: Text('版本更新 · $_version'),
-
-        content: const SingleChildScrollView(
-
-          child: Text(
-
-            '【3.0.0 新功能】\n'
-
-            '· 预览区固定：下方控件（方向按钮等）随滚动上滑，预览不再被操作区遮挡\n'
-
-            '· 新增透明模板标定体系\n'
-
-            '· 新增背景系统：透明模板可叠加背景导出，也可单独导出背景\n'
-
-            '· 新增背景画布比例：9:16、3:4、1:√2 等尺寸\n'
-
-            '· 新增生成屏占比：可调节手机壳图尺寸大小\n'
-
-            '· 新增导出帧率：24/30/48/60/90/120 可选\n\n'
-
-            '【3.1.0 优化】\n'
-
-            '· 优化 App 稳定性，提升流畅度\n'
-
-            '· 优化 Tab 栏玻璃效果，新增柔光玻璃和液态玻璃效果，可在我的页面切换\n'
-
-            '· 模型库合入更多机型模板（该服务由坐忘流年支持）\n\n'
-
-            '【致谢】\n'
-
-            '感谢酷安大佬「坐忘流年」的 Bug 反馈与创意支持！',
-
-            style: TextStyle(fontSize: 13.5, height: 1.5),
-
-          ),
-
-        ),
-
-        actions: [
-
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('好的')),
-
-        ],
-
-      ),
-
-    );
-
-  }
-
-
-
-  void _showHelp() {
+    void _showHelp() {
 
     showDialog(
 
@@ -292,17 +169,17 @@ class _MeScreenState extends State<MeScreen> {
 
           child: Text(
 
-            '壳映用于给视频套上手机壳边框：\n\n'
+            '壳映支持图片、视频与实况照片创作：\n\n'
 
-            '1. 在「创作」页选择模板或导入新壳图；\n'
+            '1. 在「创作」页选择模板，或导入自制壳图并完成标定；\n'
 
-            '2. 选择本地视频，自动识别分辨率（4K/1080P/720P）；\n'
+            '2. 导入本地素材，可调整背景、方向、屏占比和画面合成方式；\n'
 
-            '3. 实时预览合成效果，导出带壳视频或截图；\n'
+            '3. 实时预览后导出带壳图片、视频、长截图或实况照片；\n'
 
-            '4. 导出文件自动保存到本地存储，可在「图库」查看。\n\n'
+            '4. 导出结果可在「图库 → 作品」查看，也可保存到系统相册。\n\n'
 
-            '支持最长 30 分钟视频，硬件加速优先、失败自动回退软件编码。',
+            '视频最长支持 30 分钟；导出帧率可选原视频、24、30、48、60、90 或 120 FPS，优先使用硬件加速，失败时自动回退软件编码。',
 
             style: TextStyle(fontSize: 13.5, height: 1.5),
 
@@ -630,9 +507,7 @@ class _MeScreenState extends State<MeScreen> {
 
 
                     _ListRow(
-
                       icon: Icons.settings_outlined,
-
                       title: '设置',
 
                       subtitle: '导出 · 排序 · 外观',
@@ -1198,337 +1073,6 @@ class _SettingsSheetState extends State<_SettingsSheet> {
 
 
 
-/// 通用设置弹层：底栏玻璃效果（含通透度 + 玻璃参考块）/ 背景模式
-
-class _GeneralSheet extends StatefulWidget {
-
-  final AppSettings initial;
-
-
-
-  const _GeneralSheet({required this.initial});
-
-
-
-  @override
-
-  State<_GeneralSheet> createState() => _GeneralSheetState();
-
-}
-
-
-
-class _GeneralSheetState extends State<_GeneralSheet> {
-
-  /// 改动即生效 + 立刻写盘（已去掉取消/保存按钮）
-  void _apply() {
-    gNavGlass.value = _glass;
-    gNavGlassOpacity.value = _opacity;
-    gContentFit.value = _contentFit;
-    gThemeMode.value = AppTheme.parse(_mode);
-    SettingsStore().load().then((cur) => SettingsStore().save(cur.copyWith(
-          autoPickBg: _autoPick,
-          navGlass: _glass,
-          navGlassOpacity: _opacity,
-          contentFit: _contentFit,
-          themeMode: _mode,
-        )));
-  }
-
-
-  late String _glass = 'matte'; // 只保留柔光玻璃
-  late String _contentFit = widget.initial.contentFit;
-
-  late double _opacity = widget.initial.navGlassOpacity;
-
-  late String _mode = widget.initial.themeMode;
-  late bool _autoPick = widget.initial.autoPickBg;
-
-
-
-  static const double _min = 0.02, _max = 0.30;
-
-
-
-  Widget _seg(String label, bool selected, VoidCallback onTap) {
-
-    return Expanded(
-
-      child: GestureDetector(
-
-        onTap: onTap,
-
-        child: Container(
-
-          height: 38,
-
-          alignment: Alignment.center,
-
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEAF2FF) : const Color(0xFFF2F4F8),
-            borderRadius: BorderRadius.circular(19),
-            border: Border.all(
-              color: selected
-                  ? AppColors.accent.withValues(alpha: .42)
-                  : Colors.transparent,
-              width: selected ? 0.5 : 0,
-            ),
-          ),
-
-          child: Text(
-
-            label,
-
-            style: TextStyle(
-
-              fontSize: 12.5,
-
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-
-              color: selected ? Colors.white : AppColors.text,
-
-            ),
-
-          ),
-
-        ),
-
-      ),
-
-    );
-
-  }
-
-
-
-  @override
-
-  Widget build(BuildContext context) {
-
-    final liquid = _glass == 'liquid';
-
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOutCubic,
-      alignment: Alignment.topCenter,
-      child: Container(
-
-      margin: const EdgeInsets.fromLTRB(14, 14, 14, 96),
-
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 26),
-
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-      ),
-
-      child: SingleChildScrollView(
-
-        child: Column(
-
-          crossAxisAlignment: CrossAxisAlignment.start,
-
-          children: [
-
-            const Text('通用设置',
-
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-
-            const SizedBox(height: 18),
-
-            // ── 自动取色：把素材首帧当背景（放大 + 高斯模糊）──
-            Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('自动取色',
-                          style: TextStyle(
-                              fontSize: 13.5, fontWeight: FontWeight.w700)),
-                      SizedBox(height: 3),
-                      Text('把导入图片/视频首帧当作背景（略微放大 + 高斯模糊）',
-                          style: TextStyle(fontSize: 11, height: 1.35)),
-                    ],
-                  ),
-                ),
-                Transform.scale(
-                  scale: 0.85,
-                  child: Switch.adaptive(
-                    value: _autoPick,
-                    activeColor: Colors.white,
-                    activeTrackColor: AppColors.accent,
-                    onChanged: (v) {
-                      setState(() => _autoPick = v);
-                      gAutoPickBg.value = v;
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            const Text('画面合成',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Row(children: [
-              _seg('等比裁切', _contentFit != 'stretch', () => setState(() {
-                    _contentFit = 'cover';
-                    _apply();
-                  })),
-              const SizedBox(width: 10),
-              _seg('拉伸贴合', _contentFit == 'stretch', () => setState(() {
-                    _contentFit = 'stretch';
-                    _apply();
-                  })),
-            ]),
-            const SizedBox(height: 6),
-            Text(
-              _contentFit == 'stretch'
-                  ? '素材会被拉伸填满屏幕孔（四边严丝合缝，比例可能变形）'
-                  : '素材等比放大后居中裁切（不变形，可能被裁掉边缘）',
-              style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.textSub),
-            ),
-
-            const SizedBox(height: 18),
-            const Text('底栏玻璃效果',
-
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-            const SizedBox(height: 8),
-
-            Row(children: [
-
-              _seg('柔光玻璃', !liquid, () => setState(() {
-                    _glass = 'matte';
-                    _apply();
-                  })),
-
-              const SizedBox(width: 10),
-
-              const SizedBox.shrink(),
-
-            ]),
-
-            ...[
-
-              const SizedBox(height: 18),
-
-              const Text('通透度',
-
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-              SliderTheme(
-
-                data: SliderTheme.of(context).copyWith(
-
-                  trackHeight: 3,
-
-                  activeTrackColor: AppColors.accent,
-
-                  inactiveTrackColor: AppColors.divider,
-
-                  thumbColor: Colors.white,
-
-                  overlayShape:
-
-                      const RoundSliderOverlayShape(overlayRadius: 14),
-
-                  thumbShape: RoundSliderThumbShape(
-                      enabledThumbRadius: 9, elevation: 2),
-
-                ),
-
-                child: Slider(
-
-                  value: _opacity.clamp(_min, _max),
-
-                  min: _min,
-
-                  max: _max,
-
-                  onChanged: (v) {
-
-                    setState(() => _opacity = v);
-
-                    gNavGlassOpacity.value = v; // 即时生效
-                  },
-
-                ),
-
-              ),
-
-              Row(
-
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                children: [
-
-                  Text('通透',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textSub)),
-
-                  Text('实',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textSub)),
-
-                ],
-
-              ),
-
-              const SizedBox(height: 12),
-
-              GlassPreviewTile(opacity: _opacity),
-
-            ],
-
-            const SizedBox(height: 20),
-
-            const Text('背景模式',
-
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-            const SizedBox(height: 8),
-
-            Row(children: [
-
-              _seg('白色', _mode == 'light', () => setState(() {
-                    _mode = 'light';
-                    _apply();
-                  })),
-
-              const SizedBox(width: 10),
-
-              _seg('黑色', _mode == 'dark', () => setState(() {
-                    _mode = 'dark';
-                    _apply();
-                  })),
-
-              const SizedBox(width: 10),
-
-              _seg('跟随系统', _mode == 'system',
-
-                  () => setState(() => _mode = 'system')),
-
-            ]),
-
-            const SizedBox(height: 6),
-
-            Text('黑色 / 跟随系统选项会保存，页面配色将在主题适配完成后生效',
-
-                style: TextStyle(fontSize: 11, color: AppColors.textSub)),
-
-
-          ],
-
-        ),
-
-      ),
-
-    ));
-
-  }
-
-}
-
 /// 创作页排序：拖动 + 眼睛隐藏 + 恢复默认（即时保存）
 Future<void> showHomeSortSheet(BuildContext context) async {
   final s = await SettingsStore().load();
@@ -1605,9 +1149,8 @@ class _HomeSortSheetState extends State<_HomeSortSheet> {
               child: ReorderableListView.builder(
                 buildDefaultDragHandles: false,
                 itemCount: _order.length,
-                onReorder: (o, n) {
+                onReorderItem: (o, n) {
                   setState(() {
-                    if (n > o) n -= 1;
                     _order.insert(n, _order.removeAt(o));
                   });
                   widget.onChanged(_order, _hidden.toList());
@@ -1787,6 +1330,8 @@ class _SettingsScreenState extends State<_SettingsScreen> {
     bool? autoSaveBg,
     bool? bootAnim,
     String? themeMode,
+    String? navGlass,
+    double? navGlassOpacity,
   }) =>
       AppSettings(
         background: _s.background,
@@ -1796,13 +1341,15 @@ class _SettingsScreenState extends State<_SettingsScreen> {
         autoSaveBg: autoSaveBg ?? _s.autoSaveBg,
         autoPickBg: autoPickBg ?? _s.autoPickBg,
         bootAnim: bootAnim ?? _s.bootAnim,
-        navGlass: _s.navGlass,
-        navGlassOpacity: _s.navGlassOpacity,
+        navGlass: navGlass ?? _s.navGlass,
+        navGlassOpacity: navGlassOpacity ?? _s.navGlassOpacity,
         themeMode: themeMode ?? _s.themeMode,
+        updateSource: _s.updateSource,
         tplGroups: _s.tplGroups,
         tplHidden: _s.tplHidden,
         homeOrder: _s.homeOrder,
         homeHidden: _s.homeHidden,
+        contentFit: _s.contentFit,
       );
 
   @override
@@ -1822,10 +1369,35 @@ class _SettingsScreenState extends State<_SettingsScreen> {
       autoPickBg: _s.autoPickBg,
       bootAnim: _s.bootAnim,
       themeMode: _s.themeMode,
+      navGlass: _s.navGlass,
+      navGlassOpacity: _s.navGlassOpacity,
     );
     await SettingsStore().save(_s);
     gAutoPickBg.value = _s.autoPickBg;
     gThemeMode.value = AppTheme.parse(_s.themeMode);
+    gNavGlass.value = _s.navGlass;
+    gNavGlassOpacity.value = _s.navGlassOpacity;
+  }
+
+  Future<void> _pickNavGlass() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _NavGlassPage(
+          initialGlass: _s.navGlass,
+          initialOpacity: _s.navGlassOpacity,
+          onChanged: (glass, opacity) async {
+            if (mounted) {
+              setState(() => _s = _copy(
+                    navGlass: glass,
+                    navGlassOpacity: opacity,
+                  ));
+            }
+            await _save();
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _pickThemeMode() async {
@@ -1854,17 +1426,15 @@ class _SettingsScreenState extends State<_SettingsScreen> {
                 _groupTitle('创作与导出'),
                 _card([
                   _row(Icons.ios_share_outlined, '导出默认设置',
-                      '${_s.qualityLabel} · ${_s.hardwareLabel}', () {
+                      '${_s.qualityLabel} · ${_s.fpsLabel} · ${_s.hardwareLabel}', () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => _ExportSettingsPage(initial: _s),
                       ),
-                    ).then((r) async {
-                      if (r is AppSettings && mounted) {
-                        setState(() => _s = r);
-                        await _save();
-                      }
+                    ).then((_) async {
+                      final fresh = await SettingsStore().load();
+                      if (mounted) setState(() => _s = fresh);
                     });
                   }),
                   _row(Icons.sort_outlined, '模板库排序', null, () {
@@ -1891,6 +1461,8 @@ class _SettingsScreenState extends State<_SettingsScreen> {
                       await _save();
                     },
                   ),
+                  _row(Icons.blur_on_outlined, '底栏玻璃效果', _s.navGlassLabel,
+                      _pickNavGlass),
                   _row(Icons.brightness_6_outlined, '背景模式', _s.themeModeLabel,
                       _pickThemeMode),
                 ]),
@@ -2007,7 +1579,7 @@ class _SettingsScreenState extends State<_SettingsScreen> {
             scale: 0.85,
             child: Switch.adaptive(
               value: value,
-              activeColor: Colors.white,
+              activeThumbColor: Colors.white,
               activeTrackColor: AppColors.accent,
               onChanged: onChanged,
             ),
@@ -2028,7 +1600,7 @@ class _ThemeModePage extends StatefulWidget {
 }
 
 class _ThemeModePageState extends State<_ThemeModePage> {
-  late String _mode = widget.initial;
+  late final String _mode = widget.initial;
 
   static const _options = [
     ('light', '白色', Icons.light_mode_outlined),
@@ -2083,6 +1655,149 @@ class _ThemeModePageState extends State<_ThemeModePage> {
                             ),
                           ),
                         ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 三级页：底栏玻璃效果（柔光玻璃 / 液态玻璃 + 通透度 + 玻璃参考块）
+class _NavGlassPage extends StatefulWidget {
+  final String initialGlass;
+  final double initialOpacity;
+  final Future<void> Function(String glass, double opacity) onChanged;
+  const _NavGlassPage({
+    required this.initialGlass,
+    required this.initialOpacity,
+    required this.onChanged,
+  });
+
+  @override
+  State<_NavGlassPage> createState() => _NavGlassPageState();
+}
+
+class _NavGlassPageState extends State<_NavGlassPage> {
+  late String _glass = widget.initialGlass;
+  late double _opacity = widget.initialOpacity;
+  static const double _min = 0.02, _max = 0.30;
+
+  void _emit() {
+    gNavGlass.value = _glass;
+    gNavGlassOpacity.value = _opacity;
+    widget.onChanged(_glass, _opacity);
+  }
+
+  Widget _seg(String label, bool selected, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accent : const Color(0xFFF2F4F8),
+            borderRadius: BorderRadius.circular(21),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? Colors.white : AppColors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final liquid = _glass == 'liquid';
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: Column(
+        children: [
+          const _SettingsHeader(title: '底栏玻璃效果'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: glassCardGradient(),
+                    border: Border.all(color: glassCardBorder(), width: 1.5),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        _seg('柔光玻璃', !liquid, () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _glass = 'matte');
+                          _emit();
+                        }),
+                        const SizedBox(width: 10),
+                        _seg('液态玻璃', liquid, () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _glass = 'liquid');
+                          _emit();
+                        }),
+                      ]),
+                      if (liquid) ...[
+                        const SizedBox(height: 18),
+                        const Text('通透度',
+                            style: TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w600)),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            activeTrackColor: AppColors.accent,
+                            inactiveTrackColor: AppColors.divider,
+                            thumbColor: Colors.white,
+                            overlayShape: const RoundSliderOverlayShape(
+                                overlayRadius: 14),
+                            thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 9, elevation: 2),
+                          ),
+                          child: Slider(
+                            value: _opacity.clamp(_min, _max),
+                            min: _min,
+                            max: _max,
+                            onChanged: (v) {
+                              setState(() => _opacity = v);
+                              gNavGlassOpacity.value = v;
+                            },
+                            onChangeEnd: (_) => _emit(),
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('通透',
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppColors.textSub)),
+                            Text('实',
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppColors.textSub)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        GlassPreviewTile(opacity: _opacity),
+                      ] else ...[
+                        const SizedBox(height: 12),
+                        Text('纯白着色 + 模糊 + 外圈高光描边',
+                            style: TextStyle(
+                                fontSize: 11.5, color: AppColors.textSub)),
+                      ],
                     ],
                   ),
                 ),
@@ -2163,8 +1878,7 @@ class _TplSortPageState extends State<_TplSortPage> {
       hidden: _hidden,
       onReorder: (oldI, newI) {
         setState(() {
-          if (newI > oldI) newI -= 1;
-          final it = _order.removeAt(oldI);
+                    final it = _order.removeAt(oldI);
           _order.insert(newI, it);
         });
         _save();
@@ -2224,8 +1938,7 @@ class _HomeSortPageState extends State<_HomeSortPage> {
       labelOf: (k) => kHomeCardNames[k] ?? k,
       onReorder: (oldI, newI) {
         setState(() {
-          if (newI > oldI) newI -= 1;
-          final it = _order.removeAt(oldI);
+                    final it = _order.removeAt(oldI);
           _order.insert(newI, it);
         });
         _save();
@@ -2291,7 +2004,7 @@ class _SortScaffold extends StatelessWidget {
                     physics: const NeverScrollableScrollPhysics(),
                     buildDefaultDragHandles: false,
                     itemCount: order.length,
-                    onReorder: onReorder,
+                    onReorderItem: onReorder,
                     proxyDecorator: (child, i, anim) => Material(
                       color: Colors.transparent,
                       child: child,

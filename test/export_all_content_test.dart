@@ -1,0 +1,392 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shell_video_app/models/shell_template.dart';
+import 'package:shell_video_app/screens/compose_screen.dart';
+import 'package:shell_video_app/screens/tpl_library_screen.dart';
+import 'package:shell_video_app/services/app_settings.dart';
+import 'package:shell_video_app/services/composer.dart';
+import 'package:shell_video_app/services/template_store.dart';
+
+/// 抠图模板（非透明）：合成台不显示背景选择，固定白底
+const _cutoutTpl = ShellTemplate(
+  id: 'cutout_tpl',
+  name: '我的抠图壳',
+  casePath: '/tmp/cutout_case.png',
+  caseWidth: 1000,
+  caseHeight: 2000,
+  screenX: 50,
+  screenY: 60,
+  screenW: 900,
+  screenH: 1800,
+  cornerR: 90,
+);
+
+/// 透明模板：合成台显示背景选择，可叠加背景导出
+const _transparentTpl = ShellTemplate(
+  id: 'transparent_tpl',
+  name: '我的透明壳',
+  casePath: '/tmp/transparent_case.png',
+  caseWidth: 1000,
+  caseHeight: 2000,
+  screenX: 50,
+  screenY: 60,
+  screenW: 900,
+  screenH: 1800,
+  cornerR: 90,
+  isTransparent: true,
+);
+
+class _FakeStore extends TemplateStore {
+  @override
+  Future<List<ShellTemplate>> load() async => const [_cutoutTpl, _transparentTpl];
+}
+
+Future<void> _pumpCompose(
+  WidgetTester tester, {
+  required ShellTemplate template,
+  required bool imageMode,
+  required ComposeMode mode,
+}) async {
+  tester.view.physicalSize = const Size(800, 4200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(MaterialApp(
+    home: ComposeScreen(template: template, imageMode: imageMode, mode: mode),
+  ));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// 当前预览背景容器颜色（Cutout 固定白底 / 透明默认白底）
+Color? _previewBgColor(WidgetTester tester) {
+  final box = tester.widget<Container>(find.byKey(const ValueKey('compose-bg')));
+  return box.color;
+}
+
+void main() {
+  group('我的页设置入口与更新弹窗', () {
+    late Directory root;
+    setUpAll(() {
+      var d = Directory.current;
+      while (!File('${d.path}/pubspec.yaml').existsSync() && d.parent.path != d.path) {
+        d = d.parent;
+      }
+      root = d;
+    });
+
+    test('我的页不再有单独「通用设置」，设置页包含全部设置项', () {
+      final me = File('${root.path}/lib/screens/me_screen.dart').readAsStringSync();
+      expect(me.contains('通用设置'), isFalse);
+      expect(me.contains('_GeneralSheet'), isFalse);
+      expect(me.contains("title: '设置'"), isTrue);
+      expect(me.contains('底栏玻璃效果'), isTrue);
+      expect(me.contains('自动取色'), isTrue);
+      expect(me.contains('背景模式'), isTrue);
+      expect(me.contains('版本更新'), isTrue);
+    });
+
+    test('启动不再弹版本更新弹窗，版本更新页仍有更新内容', () {
+      final shell = File('${root.path}/lib/widgets/main_shell.dart').readAsStringSync();
+      expect(shell.contains('_checkFirstLaunch'), isFalse);
+      expect(shell.contains('新版本'), isFalse);
+      expect(shell.contains('showDialog'), isFalse);
+      final update = File('${root.path}/lib/screens/update_screen.dart').readAsStringSync();
+      expect(update.contains('_changelog'), isTrue);
+      expect(update.contains('本版本更新内容'), isTrue);
+    });
+  });
+
+  group('抠图合成台（图片 / 视频 / 实况）：无背景选择，默认白底', () {
+    testWidgets('图片模式', (tester) async {
+      await _pumpCompose(tester,
+          template: _cutoutTpl, imageMode: true, mode: ComposeMode.image);
+      expect(find.text('背景'), findsNothing);
+      expect(find.text('背景高斯模糊'), findsNothing);
+      expect(find.text('选择背景图片'), findsNothing);
+      expect(_previewBgColor(tester), Colors.white);
+      expect(find.text('导出带壳图片'), findsOneWidget);
+    });
+
+    testWidgets('视频模式', (tester) async {
+      await _pumpCompose(tester,
+          template: _cutoutTpl, imageMode: false, mode: ComposeMode.video);
+      expect(find.text('背景'), findsNothing);
+      expect(find.text('背景高斯模糊'), findsNothing);
+      expect(_previewBgColor(tester), Colors.white);
+      expect(find.text('导出带壳视频'), findsOneWidget);
+    });
+
+    testWidgets('实况模式', (tester) async {
+      await _pumpCompose(tester,
+          template: _cutoutTpl, imageMode: false, mode: ComposeMode.live);
+      expect(find.text('背景'), findsNothing);
+      expect(find.text('背景高斯模糊'), findsNothing);
+      expect(_previewBgColor(tester), Colors.white);
+      expect(find.text('导出动态照片'), findsOneWidget);
+    });
+  });
+
+  group('透明合成台（图片 / 视频 / 实况）：有背景选择', () {
+    testWidgets('图片模式', (tester) async {
+      await _pumpCompose(tester,
+          template: _transparentTpl,
+          imageMode: true,
+          mode: ComposeMode.transparentImage);
+      expect(find.text('背景'), findsOneWidget);
+      expect(find.text('等待素材首帧…'), findsOneWidget);
+      expect(find.text('选择背景图片'), findsNothing);
+      expect(_previewBgColor(tester), Colors.white);
+      // 关闭取色背景后恢复手动背景控件（背景图 / 高斯模糊）
+      await tester.tap(find.byIcon(Icons.brush));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('背景高斯模糊'), findsOneWidget);
+      expect(find.text('选择背景图片'), findsOneWidget);
+      expect(find.text('等待素材首帧…'), findsNothing);
+    });
+
+    testWidgets('视频模式', (tester) async {
+      await _pumpCompose(tester,
+          template: _transparentTpl,
+          imageMode: false,
+          mode: ComposeMode.transparentVideo);
+      expect(find.text('背景'), findsOneWidget);
+      expect(find.text('等待素材首帧…'), findsOneWidget);
+      expect(_previewBgColor(tester), Colors.white);
+    });
+
+    testWidgets('实况模式（透明模板仍走实况）', (tester) async {
+      await _pumpCompose(tester,
+          template: _transparentTpl, imageMode: false, mode: ComposeMode.live);
+      expect(find.text('背景'), findsOneWidget);
+      expect(find.text('等待素材首帧…'), findsOneWidget);
+      expect(find.text('导出动态照片'), findsOneWidget);
+    });
+  });
+
+  group('我的模板：抠图 / 透明进入正确合成台', () {
+    testWidgets('图片创作：抠图模板无背景项，透明模板有背景项', (tester) async {
+      tester.view.physicalSize = const Size(800, 4200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: TplLibraryScreen(store: _FakeStore(), imageMode: true),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的抠图壳'));
+      await tester.pumpAndSettle();
+      var cs = tester.widget<ComposeScreen>(find.byType(ComposeScreen));
+      expect(cs.mode, ComposeMode.image);
+      expect(find.text('背景'), findsNothing);
+      expect(_previewBgColor(tester), Colors.white);
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的透明壳'));
+      await tester.pumpAndSettle();
+      cs = tester.widget<ComposeScreen>(find.byType(ComposeScreen));
+      expect(cs.mode, ComposeMode.transparentImage);
+      expect(find.text('背景'), findsOneWidget);
+    });
+
+    testWidgets('视频创作：抠图 video，透明 transparentVideo', (tester) async {
+      tester.view.physicalSize = const Size(800, 4200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: TplLibraryScreen(store: _FakeStore()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的抠图壳'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ComposeScreen>(find.byType(ComposeScreen)).mode,
+          ComposeMode.video);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的透明壳'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ComposeScreen>(find.byType(ComposeScreen)).mode,
+          ComposeMode.transparentVideo);
+    });
+
+    testWidgets('实况创作：抠图和透明模板均进入 live，由模板类型决定导出分支',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 4200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: TplLibraryScreen(store: _FakeStore(), liveMode: true),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的抠图壳'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ComposeScreen>(find.byType(ComposeScreen)).mode,
+          ComposeMode.live);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('我的透明壳'));
+      await tester.pumpAndSettle();
+      final cs = tester.widget<ComposeScreen>(find.byType(ComposeScreen));
+      expect(cs.mode, ComposeMode.live);
+      expect(cs.template.isTransparent, isTrue);
+    });
+  });
+
+  group('导出默认设置：视频 / 图片 / 实况对应关系', () {
+    late String compose;
+    late String transparentPart;
+    setUpAll(() {
+      var d = Directory.current;
+      while (!File('${d.path}/pubspec.yaml').existsSync() && d.parent.path != d.path) {
+        d = d.parent;
+      }
+      compose =
+          File('${d.path}/lib/screens/compose_screen.dart').readAsStringSync();
+      transparentPart = File(
+              '${d.path}/lib/screens/compose_transparent_part.dart')
+          .readAsStringSync();
+    });
+
+    test('默认值：原画质 / 原帧率 / 硬件加速 / 等比裁切 / 白底', () {
+      final s = AppSettings();
+      expect(s.quality, Quality.original);
+      expect(s.fps, 0);
+      expect(s.hardware, isTrue);
+      expect(s.contentFit, 'cover');
+      expect(s.background, 'white');
+      expect(s.autoPickBg, isTrue);
+      expect(s.autoSaveBg, isTrue);
+      expect(Composer.colorToFfmpeg(Colors.white.toARGB32()), '0xffffff');
+    });
+
+    test('合成台读取导出默认设置（画质 / 硬件加速 / 帧率）', () {
+      final load = RegExp(r'Future<void> _loadDefaults\(\) async \{[\s\S]*?\n  \}')
+          .firstMatch(compose)!
+          .group(0)!;
+      expect(load.contains('SettingsStore().load()'), isTrue);
+      expect(load.contains('_quality = s.quality;'), isTrue);
+      expect(load.contains('_hardware = s.hardware;'), isTrue);
+      expect(load.contains('_fpsOverride = s.fps;'), isTrue);
+    });
+
+    test('普通视频 + 实况（抠图）：均传入画质 / 硬件加速 / 帧率 / 画面合成 / 白底', () {
+      final calls = RegExp(r'Composer\.composeVideo\([\s\S]*?onProgress:')
+          .allMatches(compose)
+          .map((m) => m.group(0)!)
+          .toList();
+      expect(calls.length, 2); // 普通视频、实况（抠图模板）
+      for (final c in calls) {
+        expect(c.contains('background: _backgroundFfmpegColor'), isTrue);
+        expect(c.contains("contentStretch: gContentFit.value == 'stretch'"), isTrue);
+        expect(c.contains('hardware: _hardware'), isTrue);
+        expect(c.contains('quality: _quality'), isTrue);
+        expect(c.contains('fpsOverride: _fpsOverride'), isTrue);
+        expect(c.contains('bgImagePath: _effectiveBgImagePath'), isTrue);
+      }
+    });
+
+    test('透明视频 / 透明图片 / 透明实况：均传入画质 / 硬件加速 / 帧率 / 画面合成', () {
+      final calls = RegExp(r'Composer\.composeTransparent\([\s\S]*?onProgress:')
+          .allMatches(compose)
+          .map((m) => m.group(0)!)
+          .toList();
+      expect(calls.length, 2); // 透明图片+视频、透明实况
+      for (final c in calls) {
+        expect(c.contains("contentStretch: gContentFit.value == 'stretch'"), isTrue,
+            reason: '透明导出漏传画面合成设置');
+        expect(c.contains('hardware: _hardware'), isTrue);
+        expect(c.contains('quality: _quality'), isTrue);
+        expect(c.contains('fpsOverride: _fpsOverride'), isTrue);
+        expect(c.contains('bgColor: _effectiveBgColor.toARGB32()'), isTrue);
+      }
+    });
+
+    test('图片导出：使用画面合成与白底，不套用视频帧率 / 硬件编码', () {
+      final call = RegExp(r'Composer\.composeImage\([\s\S]*?\);')
+          .firstMatch(compose)!
+          .group(0)!;
+      expect(call.contains("contentStretch: gContentFit.value == 'stretch'"), isTrue);
+      expect(call.contains('background: _effectiveBgColor.toARGB32()'), isTrue);
+      expect(call.contains('fpsOverride'), isFalse);
+      expect(call.contains('hardware'), isFalse);
+    });
+
+    test('抠图模板强制白底无背景图；透明模板才开放背景', () {
+      expect(
+          compose.contains(
+              'bool get _supportsBackground => widget.template.isTransparent;'),
+          isTrue);
+      expect(
+          compose.contains(
+              'bool get _ambientActive => _supportsBackground && ambientSourcePath != null;'),
+          isTrue);
+      expect(
+          compose.contains(
+              'Color get _effectiveBgColor => _supportsBackground\n'
+              '      ? (_ambientActive ? const Color(0xFFF6F7FA) : bgColor)\n'
+              "      : Colors.white;"),
+          isTrue);
+      expect(
+          compose.contains(
+              'String? get _effectiveBgImagePath {\n'
+              '    if (!_supportsBackground) return null;\n'
+              '    if (_ambientReady) return ambientBgPath;\n'
+              '    if (bgFromContent) return null;\n'
+              '    return bgImagePath;\n'
+              '  }'),
+          isTrue);
+      expect(compose.contains('if (_supportsBackground)\n'), isTrue);
+      expect(transparentPart.contains('void markBgChanged();'), isTrue);
+    });
+
+    test('自动留存模板背景：透明模板退出时按设置保存 / 读回背景', () {
+      expect(compose.contains('BgPresetStore.get(widget.template.id)'), isTrue);
+      expect(compose.contains('BgPresetStore.put('), isTrue);
+      expect(compose.contains('if (!s.autoSaveBg) return;'), isTrue);
+      expect(transparentPart.contains('markBgChanged();'), isTrue);
+    });
+  });
+
+  group('品牌分组官方模板：统一按透明模板（支持背景）', () {
+    test('高清构建与品牌分组入口都强制 isTransparent=true', () {
+      var d = Directory.current;
+      while (!File('${d.path}/pubspec.yaml').existsSync() && d.parent.path != d.path) {
+        d = d.parent;
+      }
+      final hd = File('${d.path}/lib/services/hd_templates.dart').readAsStringSync();
+      expect(hd.contains('isTransparent: true'), isTrue);
+      expect(hd.contains('isTransparent: false'), isFalse);
+      final lib = File('${d.path}/lib/screens/tpl_library_screen.dart').readAsStringSync();
+      final fn = RegExp(r'ShellTemplate\? _templateOf\(_Model m\) \{[\s\S]*?\n  \}')
+          .firstMatch(lib)!
+          .group(0)!;
+      expect(fn.contains('hd.copyWith(isTransparent: true)'), isTrue);
+      expect(fn.contains('stored.copyWith(isTransparent: true)'), isTrue);
+      final idx = File('${d.path}/assets/templates/index.json').readAsStringSync();
+      expect(idx.contains('"transparent": false'), isFalse);
+      expect('"transparent": true'.allMatches(idx).length, 5);
+    });
+
+    testWidgets('品牌模板进入合成台后显示背景选项', (tester) async {
+      tester.view.physicalSize = const Size(800, 4200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: ComposeScreen(
+          template: _transparentTpl,
+          imageMode: true,
+          mode: ComposeMode.transparentImage,
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('背景'), findsOneWidget);
+      expect(find.text('等待素材首帧…'), findsOneWidget);
+    });
+  });
+}
