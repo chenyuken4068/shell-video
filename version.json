@@ -1,6 +1,6 @@
 {
   "version": "3.3.12",
-  "build": "399",
+  "build": "400",
   "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.12.apk",
   "releaseUrl": "https://github.com/chenyuken4068/shell-video/releases/latest",
   "size": "28 MB",
@@ -73,6 +73,10 @@
     [
       "17",
       "模板库新增小米 18 Fold（D 型屏：左右圆角分别裁切，已内置到 App 无需下载）"
+    ],
+    [
+      "18",
+      "小米 18 Fold 三个配色壳图 2x 超分（更清晰）"
     ]
   ]
 }

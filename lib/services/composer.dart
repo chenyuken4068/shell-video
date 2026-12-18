@@ -561,6 +561,7 @@ class Composer {
       screenW: (t.screenW * k).round(),
       screenH: (t.screenH * k).round(),
       cornerR: (t.cornerR * k).round(),
+      cornerR2: (t.cornerR2 * k).round(),
       builtIn: t.builtIn,
       isTransparent: t.isTransparent,
     );
