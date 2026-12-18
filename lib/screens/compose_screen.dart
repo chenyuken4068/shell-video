@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import '../services/case_rotator.dart';
 import '../theme/app_theme.dart';
 
 import 'live_trim_screen.dart';
@@ -9,15 +10,12 @@ import 'compose_transparent_part.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show compute;
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:image/image.dart' as img;
 import 'package:share_plus/share_plus.dart';
 
 import '../models/shell_template.dart';
@@ -38,18 +36,6 @@ import '../widgets/liquid_glass.dart';
 import '../widgets/screen_hole_clipper.dart';
 import '../widgets/main_shell.dart' show gContentFit;
 import 'library_screen.dart';
-
-/// isolate 内旋转壳图（decode → 逆时针 90° → encode），返回空字节表示失败
-Uint8List _rotateCasePng(Uint8List bytes) {
-  try {
-    final decoded = img.decodeImage(bytes);
-    if (decoded == null) return Uint8List(0);
-    final rot = img.copyRotate(decoded, angle: -90);
-    return Uint8List.fromList(img.encodePng(rot));
-  } catch (_) {
-    return Uint8List(0);
-  }
-}
 
 /// 合成台模式：所有合成能力集中在 ComposeScreen 一个页面，按需调用
 enum ComposeMode {
@@ -177,8 +163,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       bgBlurOn = false;
       bgImagePath = null;
     }
-    // 立即预生成横屏壳图（isolate 后台执行不卡 UI），就绪后刷新壳图显示
-    _preRotate();
+    // 不再进入页面就预旋转壳图：高清模板可达 25MP，后台旋转会瞬间吃满内存，
+    // 手机直接卡死/闪退。改为切横屏时按需旋转（见 _switchOrient）。
     _loadBgPreset();
   }
 
@@ -247,17 +233,8 @@ class _ComposeScreenState extends State<ComposeScreen>
     super.dispose();
   }
 
-  /// 预生成横屏旋转壳图并缓存：切换方向时零等待，避免卡顿
-  Future<void> _preRotate() async {
-    try {
-      await _rotatedFor(true);
-      if (mounted && _landscape) setState(() {});
-    } catch (_) {
-      _rotFuture = null; // 失败后允许重试
-    }
-  }
-
-  /// 横屏壳图：竖版壳图逆时针旋转 90°，屏幕坐标同步变换（旋转在 isolate 执行，不卡 UI）
+  /// 横屏壳图：竖版壳图逆时针旋转 90°，屏幕坐标同步变换。
+  /// 使用原生 Skia 编解码并限制长边 4096，避免高清模板 OOM；只在需要横屏时执行。
   Future<ShellTemplate> _rotatedFor(bool landscape) async {
     if (!landscape) return _portraitTemplate;
     final cached = _rotTemplate;
@@ -280,7 +257,7 @@ class _ComposeScreenState extends State<ComposeScreen>
   Future<ShellTemplate> _rotateCase(ShellTemplate t) async {
     // 必须使用当前配色自己的壳图与标定几何，不能回退到基准色。
     final bytes = await File(t.casePath).readAsBytes();
-    final rotBytes = await compute(_rotateCasePng, bytes);
+    final rotBytes = await rotateCasePng(bytes);
     if (rotBytes.isEmpty) return t;
     final tmp = await getTemporaryDirectory();
     final rotPath = p.join(
@@ -288,7 +265,11 @@ class _ComposeScreenState extends State<ComposeScreen>
         'rot_${t.name}_${DateTime.now().millisecondsSinceEpoch}.png');
     await File(rotPath).writeAsBytes(rotBytes);
     // 逆时针90°：新宽=旧高，新高=旧宽；屏幕框同步旋转
-    return t.rotatedCounterClockwise(rotPath);
+    final rotated = t.rotatedCounterClockwise(rotPath);
+    // rotateCasePng 会把超长边缩到 4096 内，几何参数要同步缩放，
+    // 否则导出时 FFmpeg 按实际文件像素缩放外壳，会与屏幕孔错位。
+    final (rw, rh) = pngSizeOf(rotBytes);
+    return rw > 0 && rh > 0 ? rotated.scaledToCaseSize(rw, rh) : rotated;
   }
 
   Future<void> _switchOrient(bool land) async {
@@ -307,6 +288,21 @@ class _ComposeScreenState extends State<ComposeScreen>
       _orientCtrl.animateTo(land ? 0 : 1, duration: _orientAnim, curve: _orientCurve);
       _toast('方向切换失败: $e');
       if (mounted) setState(() => _landscape = !land);
+    }
+  }
+
+  /// 导出前确保 _activeTemplate 与当前横竖屏一致。
+  /// 旋转改为按需执行后，切换方向后立刻点导出时这里会等待同一旋转任务完成，
+  /// 避免误用竖版模板导出横屏内容。
+  Future<void> _prepareExportTemplate() async {
+    try {
+      final t = await _rotatedFor(_landscape);
+      if (!mounted) return;
+      if (_activeTemplate.casePath != t.casePath) {
+        setState(() => _activeTemplate = t);
+      }
+    } catch (e) {
+      AppLog.i('准备导出模板失败: $e');
     }
   }
 
@@ -2387,6 +2383,8 @@ class _ComposeScreenState extends State<ComposeScreen>
     if (widget.template.isTransparent) {
       return _exportTransparent();
     }
+    await _prepareExportTemplate();
+    if (!mounted) return;
     setState(() {
       _composing = true;
       _progress = 0;
@@ -2464,6 +2462,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       _toast(isVideo ? '请先选择视频或背景图' : '请先选择图片或背景图');
       return;
     }
+    await _prepareExportTemplate();
+    if (!mounted) return;
     await ensureAmbientBackground();
     if (!mounted) return;
     setState(() {
@@ -2562,6 +2562,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       _toast('请先选择视频');
       return;
     }
+    await _prepareExportTemplate();
+    if (!mounted) return;
     await ensureAmbientBackground();
     if (!mounted) return;
     setState(() {
@@ -2755,6 +2757,8 @@ class _ComposeScreenState extends State<ComposeScreen>
         widget.mode == ComposeMode.transparentImage) {
       return _exportTransparent();
     }
+    await _prepareExportTemplate();
+    if (!mounted) return;
     setState(() {
       _composing = true;
       _progress = 0;

@@ -213,13 +213,19 @@ class HdTemplates {
     if (_progress.containsKey(modelKey)) return false;
     _progress[modelKey] = 0;
     tick.value++;
+    var lastPercent = -1;
     final zipFile = File(p.join(_root!.path, '$modelKey.zip'));
     try {
       final bytes = await _fetchWithFallback(m.zip, m.size, (got) {
         final total = m.size > 0 ? m.size : got;
-        _progress[modelKey] =
-            total <= 0 ? 0 : (got / total).clamp(0.0, 1.0).toDouble();
-        tick.value++;
+        final p = total <= 0 ? 0.0 : (got / total).clamp(0.0, 1.0).toDouble();
+        _progress[modelKey] = p;
+        // 按整百分比节流：避免每个下载分片都触发整页 setState 重建，造成列表卡顿
+        final percent = (p * 100).floor();
+        if (percent != lastPercent) {
+          lastPercent = percent;
+          tick.value++;
+        }
       });
       if (bytes == null) throw Exception('所有下载源都失败');
       if (m.size > 0 && bytes.length != m.size) {

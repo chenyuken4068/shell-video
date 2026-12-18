@@ -21,8 +21,14 @@ class SharedViewBridge {
   static bool? _supported;
   static String? _diagnostics;
 
+  /// 一镜到底总开关。
+  /// 小米 18 Fold（protocol=100）等系统支持 SharedView 的机型上，从模板卡
+  /// 拉起 SharedViewDetailActivity 会卡死/无响应，因此暂时关闭并统一回退
+  /// 普通页面跳转；待原生转场流程排查稳定后再开启。
+  static const bool enabled = false;
+
   /// 是否已确认当前设备支持（预热完成后为同步可读状态）。
-  static bool get isSupportedSync => _supported == true;
+  static bool get isSupportedSync => enabled && _supported == true;
 
   /// 最近一次能力诊断信息（协议版本 / Kit 版本 / extras），用于日志排查。
   static String? get diagnostics => _diagnostics;

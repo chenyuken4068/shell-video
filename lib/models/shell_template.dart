@@ -122,7 +122,28 @@ class ShellTemplate {
         screenH: screenW,
       );
 
-  /// 复制一份模板，只替换壳图路径（多颜色切换用）
+  /// 壳图实际像素尺寸与标定几何不一致时（如旋转时按 4096 长边降采样），
+  /// 等比例缩放全部几何参数，保证导出时外壳与屏幕孔仍严格对齐。
+  ShellTemplate scaledToCaseSize(int realW, int realH) {
+    if (caseWidth <= 0 || caseHeight <= 0 || realW <= 0 || realH <= 0) {
+      return this;
+    }
+    final fx = realW / caseWidth;
+    final fy = realH / caseHeight;
+    if ((fx - 1).abs() < 0.001 && (fy - 1).abs() < 0.001) return this;
+    return copyWith(
+      caseWidth: realW,
+      caseHeight: realH,
+      screenX: (screenX * fx).round(),
+      screenY: (screenY * fy).round(),
+      screenW: (screenW * fx).round().clamp(1, 1 << 30),
+      screenH: (screenH * fy).round().clamp(1, 1 << 30),
+      cornerR: (cornerR * fx).round().clamp(1, 1 << 30),
+      cornerR2: cornerR2 > 0 ? (cornerR2 * fx).round().clamp(1, 1 << 30) : 0,
+    );
+  }
+
+  /// 复制一份模板并替换壳图路径（多颜色切换用）
   ShellTemplate withCasePath(String path) => ShellTemplate(
         id: id,
         name: name,
@@ -134,6 +155,7 @@ class ShellTemplate {
         screenW: screenW,
         screenH: screenH,
         cornerR: cornerR,
+        cornerR2: cornerR2,
         builtIn: builtIn,
         isTransparent: isTransparent,
       );
