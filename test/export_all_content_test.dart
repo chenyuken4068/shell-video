@@ -369,7 +369,7 @@ void main() {
       expect(fn.contains('stored.copyWith(isTransparent: true)'), isTrue);
       final idx = File('${d.path}/assets/templates/index.json').readAsStringSync();
       expect(idx.contains('"transparent": false'), isFalse);
-      expect('"transparent": true'.allMatches(idx).length, 5);
+      expect('"transparent": true'.allMatches(idx).length, 2);
     });
 
     testWidgets('品牌模板进入合成台后显示背景选项', (tester) async {

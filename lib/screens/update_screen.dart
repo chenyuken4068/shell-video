@@ -520,7 +520,17 @@ class _UpdateScreenState extends State<UpdateScreen> {
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           const SizedBox(height: 11),
           for (int i = 0; i < _notes.length; i++)
-            Padding(
+            _notes[i].$1 == '§'
+                // 分区标题（新增与优化 / 修复）
+                ? Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 10, bottom: 8),
+                    child: Text(
+                      _notes[i].$2,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w800),
+                    ),
+                  )
+                : Padding(
               padding: EdgeInsets.only(bottom: i == _notes.length - 1 ? 0 : 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -432,7 +432,7 @@ void main() {
       final idx = jsonDecode(
           File('${root.path}/assets/templates/index.json').readAsStringSync());
       final list = (idx is Map ? idx['templates'] : idx) as List;
-      expect(list.length, 5);
+      expect(list.length, 2);
       for (final t in list) {
         final f = File('${root.path}/assets/templates/${t['file']}');
         expect(f.existsSync(), isTrue, reason: '缺少壳图 ${t['file']}');
@@ -550,7 +550,7 @@ void main() {
       expect(update.contains('本版本更新内容'), isTrue);
       final manifest = jsonDecode(File('${root.path}/version.json').readAsStringSync());
       expect(manifest['version'], '3.3.12');
-      expect(manifest['build'], '400');
+      expect(manifest['build'], '401');
     });
 
     test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {

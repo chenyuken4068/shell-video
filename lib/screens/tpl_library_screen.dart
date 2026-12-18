@@ -76,15 +76,12 @@ const _kModels = <_Model>[
 
   // 常用
 
-  _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
-  _Model(brand: '小米', series: '数字系列', model: '14 Pro', templateId: ''),
-  _Model(brand: '小米', series: '数字系列', model: '15', templateId: ''),
-  _Model(brand: '小米', series: '数字系列', model: '15 Pro', displayName: '小米 15 Pro', templateId: 'builtin_xiaomi_15pro_c1'),
-  _Model(brand: '小米', series: '数字系列', model: '15 Ultra', displayName: '小米 15 Ultra', templateId: 'builtin_xiaomi_15ultra_c1'),
-  _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
-  _Model(brand: '小米', series: '数字系列', model: '17 Ultra', displayName: '小米 17 Ultra', templateId: 'builtin_xiaomi_17_ultra'),
-  _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
   _Model(brand: '小米', series: '数字系列', model: '18 Fold', displayName: '小米 18 Fold', templateId: 'builtin_xiaomi_18fold_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
+  _Model(brand: '小米', series: '数字系列', model: '15 Ultra', displayName: '小米 15 Ultra', templateId: 'builtin_xiaomi_15ultra_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '15 Pro', displayName: '小米 15 Pro', templateId: 'builtin_xiaomi_15pro_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
 
   _Model(brand: '华为', series: 'Mate 系列', model: 'Mate 60', isCommon: true),
 

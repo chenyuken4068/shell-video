@@ -22,42 +22,6 @@
       "h": 2599,
       "r": 185,
       "transparent": true
-    },
-    {
-      "id": "xiaomi_18fold_c1",
-      "name": "小米 18 Fold 暖金白",
-      "file": "xiaomi_18fold_c1.png",
-      "x": 441,
-      "y": 277,
-      "w": 3566,
-      "h": 5294,
-      "r": 78,
-      "r2": 463,
-      "transparent": true
-    },
-    {
-      "id": "xiaomi_18fold_c2",
-      "name": "小米 18 Fold 西野红",
-      "file": "xiaomi_18fold_c2.png",
-      "x": 441,
-      "y": 279,
-      "w": 3566,
-      "h": 5294,
-      "r": 86,
-      "r2": 483,
-      "transparent": true
-    },
-    {
-      "id": "xiaomi_18fold_c3",
-      "name": "小米 18 Fold 黑色",
-      "file": "xiaomi_18fold_c3.png",
-      "x": 441,
-      "y": 273,
-      "w": 3566,
-      "h": 5294,
-      "r": 88,
-      "r2": 475,
-      "transparent": true
     }
   ]
 }

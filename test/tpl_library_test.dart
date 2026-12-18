@@ -207,6 +207,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final more = find.byKey(const Key('tpl_more_model_14'));
+    // 小米分组重排后「小米 14」在列表底部，需要滚动到可见
+    await tester.scrollUntilVisible(more, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(more, findsOneWidget);
     await tester.tap(more);
     await tester.pump();
