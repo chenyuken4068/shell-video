@@ -273,10 +273,7 @@ const Map<String, List<ColorVariant>> kColorVariants = {
     ColorVariant('暖金白', 'builtin_xiaomi_18fold_c1', 0xFFCFC6BB),
     ColorVariant('西野红', 'builtin_xiaomi_18fold_c2', 0xFF9F2838),
     ColorVariant('黑色', 'builtin_xiaomi_18fold_c3', 0xFF626266),
-  ],
-  // ── xiaomi_18fold 内屏（折叠内屏，独立标定）──
-  'builtin_xiaomi_18fold_inner_c1': [
-    ColorVariant('西野红', 'builtin_xiaomi_18fold_inner_c1', 0xFF9E2B3C),
+    ColorVariant('西野红内屏', 'builtin_xiaomi_18fold_inner_c1', 0xFF9E2B3C),
   ],
 };
 

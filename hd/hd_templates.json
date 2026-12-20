@@ -1558,8 +1558,8 @@
     "xiaomi_18fold": {
       "name": "小米 18 Fold",
       "zip": "xiaomi_18fold.zip",
-      "size": 7239106,
-      "sha256": "97768ff70b2ed4b1448972d8450e1e919873ff1546ebf47c98e8128062607dd7",
+      "size": 7297327,
+      "sha256": "d3fefa5b18911327c8f97f38318adc5a018aa0c42385d39856d22f8ba1ce7e86",
       "colors": {
         "xiaomi_18fold_c1": {
           "file": "xiaomi_18fold_c1.png",
@@ -1587,15 +1587,7 @@
           "h": 5294,
           "r": 88,
           "r2": 475
-        }
-      }
-    },
-    "xiaomi_18fold_inner": {
-      "name": "小米 18 Fold 内屏",
-      "zip": "xiaomi_18fold_inner.zip",
-      "size": 58243,
-      "sha256": "64d912b188603f17a65c9e5c164184edbb2c350e6f51a11a8a4bbccb19118e0c",
-      "colors": {
+        },
         "xiaomi_18fold_inner_c1": {
           "file": "xiaomi_18fold_inner_c1.png",
           "x": 67,

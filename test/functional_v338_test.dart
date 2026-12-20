@@ -448,7 +448,7 @@ void main() {
       final hd = jsonDecode(
           File('${root.path}/assets/hd_templates.json').readAsStringSync()) as Map;
       final models = hd['models'] as Map<String, dynamic>;
-      expect(models.length, 46);
+      expect(models.length, 45);
       var colors = 0;
       for (final e in models.entries) {
         final zp = File('${root.path}/hd/${e.value['zip']}');
@@ -504,7 +504,7 @@ void main() {
           expect(f.existsSync(), isTrue, reason: '缺少展示图文件 $id');
         }
       }
-      expect(groups, 40);
+      expect(groups, 39);
       expect(variants, 146);
     });
 
