@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:path_provider/path_provider.dart';
@@ -288,10 +289,12 @@ class _LiveTrimScreenState extends State<LiveTrimScreen> {
   }
 
   Widget _buildBody() {
+    final pad = isPadLandscape(context);
     final ctrl = _ctrl!;
     final ratio =
         ctrl.value.aspectRatio == 0 ? 9 / 16 : ctrl.value.aspectRatio;
-    return Column(
+    return Flex(
+      direction: pad ? Axis.horizontal : Axis.vertical,
       children: [
         // ── 预览（按视频比例，不留白）──
         Expanded(
@@ -348,6 +351,15 @@ class _LiveTrimScreenState extends State<LiveTrimScreen> {
             ),
           ),
         ),
+              Flexible(
+                fit: pad ? FlexFit.tight : FlexFit.loose,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: pad ? 420 : double.infinity),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
 
         // ── 播放控制（在预览卡下方，不遮挡画面）──
         Padding(
@@ -724,7 +736,12 @@ class _LiveTrimScreenState extends State<LiveTrimScreen> {
             ),
           ),
         ),
-      ],
+                              ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
     );
   }
 }

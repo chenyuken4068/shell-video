@@ -12,6 +12,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
 import 'package:gal/gal.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -122,6 +123,9 @@ class _ComposeScreenState extends State<ComposeScreen>
   double _progress = 0;
   String _progressText = '';
   bool _done = false;
+  /// 18 Fold 外屏：右侧控件胶囊当前选中的 tab（0 比例 / 1 背景 / 2 位置）
+  /// 「选图」是直接动作，不占 tab、也不改这里的值（卡片保持上次选中项）
+  int _outerTab = 0;
 
   /// 实况裁切结果（live 模式）
   LiveTrimResult? _liveTrim;
@@ -389,6 +393,10 @@ class _ComposeScreenState extends State<ComposeScreen>
         blurValue: 18, // 统一 AuraPlayer 默认模糊强度
       );
     }
+    final pad = isPadLandscape(context);
+    // 18 Fold 合盖外屏：单列上下排布，导出按钮改为右下竖胶囊
+    final outer = isFoldOuter(context);
+    final sideInset = outer ? kFoldOuterDockInset : 14.0;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -464,11 +472,21 @@ class _ComposeScreenState extends State<ComposeScreen>
       ),
       body: Stack(
         children: [
-          Column(
+          // 18 Fold 合盖外屏：预览（上）+ 单张激活卡片（左下 150 高）+ 右侧两段胶囊
+          if (outer)
+            Positioned.fill(child: _buildFoldOuterBody(context))
+          else
+          Flex(
+            direction: pad ? Axis.horizontal : Axis.vertical,
             children: [
               // ── 固定预览区（不随下方控件滚动）──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+              // 竖排（手机 / 合盖外屏）：预览 : 控件 = 3 : 2（原来 1 : 1，预览只分到半屏高，
+              // 竖屏画布因此偏小）；pad 横排保持左右各半
+              Flexible(
+                fit: pad ? FlexFit.tight : FlexFit.loose,
+                flex: pad ? 1 : 3,
+                child: Padding(
+                padding: EdgeInsets.fromLTRB(14, 14, sideInset, 0),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
@@ -486,8 +504,10 @@ class _ComposeScreenState extends State<ComposeScreen>
                   ),
                 ),
               ),
+              ),
               // ── 下方控件滚动区（方向栏跟随一起上滑）──
               Expanded(
+                flex: pad ? 1 : 2,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 106),
                   children: [
@@ -525,64 +545,9 @@ class _ComposeScreenState extends State<ComposeScreen>
                         duration: const Duration(milliseconds: 280),
                         curve: Curves.easeOutCubic,
                         alignment: Alignment.topCenter,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                    const SizedBox(height: 14),
-                    _sectionTitle('背景'),
-                    const SizedBox(height: 8),
-                    buildBgColorPalette(),
-                    const SizedBox(height: 10),
-                    if (bgFromContent) ...[
-                      buildAutoColorRow(),
-                    ] else ...[
-                      buildBgImageRow(),
-                      const SizedBox(height: 10),
-                      buildBgBlurRow(),
-                    ],
-                    // 长截图：背景镜像复制开关
-                    if (_longMode) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 46,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.fillSoft,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text('启用镜像复制背景',
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.text)),
-                            ),
-                            Switch.adaptive(
-                              value: _bgMirror,
-                              activeThumbColor: Colors.white,
-                              activeTrackColor: AppColors.accent,
-                              onChanged: (v) =>
-                                  setState(() => _bgMirror = v),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    // 有背景图时滑杆平滑展开
-                    ClipRect(
-                      child: AnimatedSize(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topCenter,
-                        child: (bgFromContent ||
-                                (bgBlurOn && bgImagePath != null))
-                            ? const SizedBox.shrink()
-                            : buildBgTransformRow(),
-                      ),
-                    ),
-                  ],
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: _buildBgPanel(),
                         ),
                       ),
                     ),
@@ -595,56 +560,7 @@ class _ComposeScreenState extends State<ComposeScreen>
                         alignment: Alignment.topCenter,
                         child: _longMode
                             ? const SizedBox(width: double.infinity)
-                            : Container(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        gradient: glassCardGradient(),
-                        border: Border.all(
-                            color: glassCardBorder(), width: 1.5),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('设计壳',
-                              style: TextStyle(
-                                  fontSize: 13.5, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 12),
-                          _shellSlider(
-                            label: '缩放',
-                            value: (_ratio - 0.25) / (1.0 - 0.25),
-                            text: '${(_ratio * 100).toStringAsFixed(0)}%',
-                            onChanged: _composing
-                                ? null
-                                : (v) => setState(() {
-                                      _ratio = 0.25 + v * 0.75;
-                                      _shellDx = _shellDx.clamp(-_shellMaxDx, _shellMaxDx);
-                                      _shellDy = _shellDy.clamp(-_shellMaxDy, _shellMaxDy);
-                                    }),
-                          ),
-                          _shellSlider(
-                            label: '水平位置',
-                            value: (_shellDx + _shellMaxDx) /
-                                (2 * math.max(_shellMaxDx, .001)),
-                            text: '${(((_shellDx + _shellMaxDx) / (2 * math.max(_shellMaxDx, .001))) * 100).round()}%',
-                            onChanged: _composing
-                                ? null
-                                : (v) => setState(() => _shellDx =
-                                    (v * 2 - 1) * _shellMaxDx),
-                          ),
-                          _shellSlider(
-                            label: '垂直位置',
-                            value: (_shellDy + _shellMaxDy) /
-                                (2 * math.max(_shellMaxDy, .001)),
-                            text: '${(((_shellDy + _shellMaxDy) / (2 * math.max(_shellMaxDy, .001))) * 100).round()}%',
-                            onChanged: _composing
-                                ? null
-                                : (v) => setState(() => _shellDy =
-                                    (v * 2 - 1) * _shellMaxDy),
-                          ),
-                        ],
-                      ),
-                    ),
+                            : _buildShellCard(),
                       ),
                     ),
                   ],
@@ -653,20 +569,301 @@ class _ComposeScreenState extends State<ComposeScreen>
             ],
           ),
           // 底部操作栏（液态玻璃，上移 10：bottom 8 → 18）
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 18,
-            child: _buildActionBar(),
-          ),
+          // 18 Fold 合盖外屏：右列两段胶囊 = 上方「比例/选图/背景/位置」控件胶囊 + 下方原导出胶囊（间距 8）
+          if (outer)
+            Positioned(
+              right: kFoldOuterDockRight,
+              bottom: kFoldOuterDockBottom +
+                  MediaQuery.paddingOf(context).bottom,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildFoldOuterControlDock(),
+                  const SizedBox(height: 8),
+                  _buildFoldOuterDock(),
+                ],
+              ),
+            )
+          else
+            Positioned(
+              left: 14,
+              // pad 横屏：导出栏只占左半边（预览下方）；手机：全宽
+              right: pad ? MediaQuery.sizeOf(context).width / 2 + 6 : 14,
+              bottom: 18,
+              child: _buildActionBar(),
+            ),
         ],
       ),
     );
   }
 
+  // ---------- 18 Fold 合盖外屏：预览 + 单张激活卡片 + 右侧两段胶囊 ----------
+
+  /// 外屏 body：预览（尽量大）在上、底部 150 高的单张激活卡片在左；右侧让出 72 给两段胶囊
+  Widget _buildFoldOuterBody(BuildContext context) {
+    final bottomPad =
+        kFoldOuterDockBottom + MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 8, kFoldOuterDockInset, bottomPad),
+      child: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: ScaleTransition(
+                        scale: Tween(begin: .94, end: 1.0).animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey('pv_$_longMode'),
+                      child: _longMode ? _buildLongPreview() : _buildPreviewCard(),
+                    ),
+                  ),
+                ),
+                // 已选素材角标：文件名（视频带时长）；点一下 = 实况重裁 / 更换
+                if (widget.imageMode ? _imagePath != null : _videoPath != null)
+                  Positioned(left: 8, top: 8, child: _buildOuterMediaChip()),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(height: 150, child: _buildFoldOuterCard()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOuterMediaChip() {
+    final img = widget.imageMode;
+    final name = img
+        ? p.basename(_imagePath!)
+        : p.basename(_videoPath!);
+    final info = _info;
+    final text = img
+        ? name
+        : (info != null ? '$name · ${info.durationLabel}' : name);
+    final live = _liveTrim != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _composing
+          ? null
+          : (live ? _retrim : (img ? _pickImage : _pickVideo)),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 250),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.card.withValues(alpha: .92),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(img ? Icons.image_outlined : Icons.movie_outlined,
+                size: 13, color: AppColors.accent),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 10.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (live || !img) ...[
+              const SizedBox(width: 5),
+              Text(live ? '重新裁切' : '更换',
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 控件胶囊内的一枚按钮（46×52，圆角 26）：选中淡蓝底 + accent 字
+  Widget _foldOuterCtrlBtn({
+    required IconData icon,
+    required String label,
+    required bool on,
+    VoidCallback? onTap,
+  }) {
+    final dim = AppColors.isDark ? Colors.white70 : const Color(0xFF56626F);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 46,
+        height: 52,
+        decoration: BoxDecoration(
+          color: on ? AppColors.accent.withValues(alpha: .14) : Colors.transparent,
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 18, color: on ? AppColors.accent : dim),
+            const SizedBox(height: 2),
+            Text(label,
+                style: TextStyle(
+                    fontSize: label.length > 2 ? 8.5 : 9.5,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    color: on ? AppColors.accent : dim)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 18 Fold 外屏：控件胶囊（放在原导出胶囊正上方，间距 8）
+  ///   比例（tab，默认选中）/ 颜色（多配色模板，官方模板带多配色时出现）/ 选图·选视频（直接跳相册，不换卡片）/
+  ///   背景（透明模板）/ 位置（设计壳）
+  Widget _buildFoldOuterControlDock() {
+    final tab = _outerTabSafe;
+    final img = widget.imageMode;
+    return Container(
+      width: kFoldOuterDockWidth,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.card.withValues(alpha: .94),
+        borderRadius: BorderRadius.circular(kFoldOuterDockWidth / 2),
+        border: Border.all(color: AppColors.divider, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: AppColors.isDark ? .35 : .10),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _foldOuterCtrlBtn(
+            icon: Icons.aspect_ratio_rounded,
+            label: '比例',
+            on: tab == 0,
+            onTap: () => setState(() => _outerTab = 0),
+          ),
+          // 官方多配色模板：颜色卡单独一枚颜色按钮（不用时整枚隐藏）
+          if (_colorVariants.length > 1) ...[
+            const SizedBox(height: 2),
+            _foldOuterCtrlBtn(
+              icon: Icons.palette_outlined,
+              label: '颜色',
+              on: tab == 3,
+              onTap: () => setState(() => _outerTab = 3),
+            ),
+          ],
+          const SizedBox(height: 2),
+          _foldOuterCtrlBtn(
+            icon: img ? Icons.image_outlined : Icons.video_library_outlined,
+            label: img ? '选图' : '选视频',
+            on: false,
+            onTap: _composing ? null : (img ? _pickImage : _pickVideo),
+          ),
+          if (_supportsBackground) ...[
+            const SizedBox(height: 2),
+            _foldOuterCtrlBtn(
+              icon: Icons.wallpaper_outlined,
+              label: '背景',
+              on: tab == 1,
+              onTap: () => setState(() => _outerTab = 1),
+            ),
+          ],
+          if (!_longMode) ...[
+            const SizedBox(height: 2),
+            _foldOuterCtrlBtn(
+              icon: Icons.tune_rounded,
+              label: '位置',
+              on: tab == 2,
+              onTap: () => setState(() => _outerTab = 2),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 当前可用的外屏 tab（隐藏项不参与；长截图模式隐藏「位置」；多配色模板多一枚「颜色」）
+  List<int> get _outerTabs => [
+        0,
+        if (_colorVariants.length > 1) 3,
+        if (_supportsBackground) 1,
+        if (!_longMode) 2,
+      ];
+
+  int get _outerTabSafe => _outerTabs.contains(_outerTab) ? _outerTab : 0;
+
+  /// 18 Fold 外屏：左下只有一张 359×150 的激活卡片（可内部滚动）
+  Widget _buildFoldOuterCard() {
+    final tab = _outerTabSafe;
+    final Widget inner;
+    if (tab == 1 && _supportsBackground) {
+      inner = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        child: _buildBgPanel(),
+      );
+    } else if (tab == 2 && !_longMode) {
+      inner = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        child: _buildShellCardInner(),
+      );
+    } else if (tab == 3 && _colorVariants.length > 1) {
+      // 颜色卡独立成页：标题 + 配色圆点，一屏放得下
+      inner = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        child: _buildColorInner(),
+      );
+    } else {
+      inner = SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.imageMode) ...[
+              _buildModeSegRow(),
+              const SizedBox(height: 10),
+            ],
+            if (!_longMode) _buildOrientRatioInner(),
+          ],
+        ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: glassCardGradient(),
+        border: Border.all(color: glassCardBorder(), width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: inner,
+    );
+  }
+
   // ---------- 预览 ----------
   /// 画布尺寸 + 壳在画布内位置（随方向、屏占比、画布比例变化；与合成一致）
-  (int, int, int, int) _canvasFor(ShellTemplate t) {
+  /// [canvasRatioOverride] 传入时用插值中的画布比例（切换比例动画用），
+  /// 否则用当前 _canvasRatio。
+  (int, int, int, int) _canvasFor(
+      ShellTemplate t, {
+      double? canvasRatioOverride,
+    }) {
+    final ratioRaw = canvasRatioOverride ?? _canvasRatio;
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     final pad = (t.screenW * 0.06).round();
     final shellW = t.screenW + pad * 2;
@@ -676,9 +873,9 @@ class _ComposeScreenState extends State<ComposeScreen>
     // 画布比例在横屏必须取倒数：横屏模板 = 竖屏模板逆时针转 90°，
     // 竖屏选 9:16 → 横屏就是 16:9。否则横屏画布按竖屏比例算（宽高互换），
     // 壳在画布里只占很小一块 → 预览看着“横屏壳太小”
-    final cr = _canvasRatio <= 0
+    final cr = ratioRaw <= 0
         ? 0.0
-        : (t.caseWidth > t.caseHeight ? 1 / _canvasRatio : _canvasRatio);
+        : (t.caseWidth > t.caseHeight ? 1 / ratioRaw : ratioRaw);
     if (cr > 0) {
       if (bw / bh > cr) {
         bh = bw / cr;
@@ -795,24 +992,6 @@ class _ComposeScreenState extends State<ComposeScreen>
   }
 
 
-  /// 画布宽高比（可传入比例做动画插值，公式与 _canvasFor 一致）
-  double _canvasAspect(ShellTemplate t, double crRaw) {
-    final pad = (t.screenW * 0.06).round();
-    final shellW = t.screenW + pad * 2;
-    final shellH = t.screenH + pad * 2;
-    var bw = shellW / _ratio * 1.1;
-    var bh = shellH / _ratio * 1.1;
-    final cr = crRaw <= 0 ? 0.0 : (t.caseWidth > t.caseHeight ? 1 / crRaw : crRaw);
-    if (cr > 0) {
-      if (bw / bh > cr) {
-        bh = bw / cr;
-      } else {
-        bw = bh * cr;
-      }
-    }
-    return bh / bw;
-  }
-
   /// 预览卡：整个卡放进比例动画里重建 → 同一画布连续缩放
   Widget _buildPreviewCard() => AnimatedBuilder(
         animation: _ratioCtrl,
@@ -820,50 +999,50 @@ class _ComposeScreenState extends State<ComposeScreen>
       );
 
   Widget _buildPreviewCardBody() {
-    final w = MediaQuery.of(context).size.width;
     // ⚠️ 预览几何必须用【竖版未旋转】模板：
     //    _activeTemplate 在横屏时是「预旋转过的横版模板」（_rotateCase），
     //    预览外层还会用 Transform.rotate(angle) 再转一次 → 两次叠加 = 180° ✗
-    final t0 = widget.template; // 竖屏模板（壳+内容坐标基准）
-    final (cw0, ch0, _, _) = _canvasFor(t0);
-    // 竖屏画布宽高比（横屏画布 = 竖屏画布转 90°，比例取倒数）
+    //    多配色时用当前配色的竖版模板（_portraitTemplate），几何与导出保持一致
+    final t0 = _portraitTemplate; // 竖屏模板（壳+内容坐标基准）
+    // 横屏导出几何：把竖屏模板逆时针转 90° 后跑【同一套】_canvasFor，
+    // 与 Composer 导出时拿到的旋转模板完全一致。
+    // 不能假设「横屏画布 = 竖屏画布宽高互换」：shellPad 分别按 screenW / screenH
+    // 取整（如 700→42、1500→90），两者并不相等，按互换算会整体偏位/偏小。
+    final rotT = t0.rotatedCounterClockwise(t0.casePath);
     // 画布比例动画：从 _ratioFrom 连续插值到 _ratioTo（同一个画布 ✓）
-    final crNow = _ratioFrom +
-        (_ratioTo - _ratioFrom) *
-            Curves.easeOutCubic.transform(_ratioCtrl.value.clamp(0.0, 1.0));
-    final r0 = _ratioCtrl.value >= 1.0 ? ch0 / cw0 : _canvasAspect(t0, crNow);
+    // 插值结果直接喂给 _canvasFor → 画布尺寸/宽高比/内容定位每一帧都来自同一套
+    // 几何（竖屏、横屏都连续；不再出现「动画完再切到整数画布」的跳变），
+    // 外层 Center 保证无论比例/方向如何变化，画布始终在预览区居中。
+    final crNow = _ratioCtrl.value >= 1.0
+        ? _canvasRatio
+        : _ratioFrom +
+            (_ratioTo - _ratioFrom) *
+                Curves.easeOutCubic.transform(_ratioCtrl.value.clamp(0.0, 1.0));
+    final (cw0, ch0, _, _) = _canvasFor(t0, canvasRatioOverride: crNow);
+    final (cwR, chR, ccxR0, ccyR0) =
+        _canvasFor(rotT, canvasRatioOverride: crNow);
+    final r0 = ch0 / cw0; // 竖屏画布宽高比（高/宽）
+    final rLand = cwR / chR; // 横屏画布宽高比（宽/高）
     final content = _contentPath;
     final hasContent =
         widget.imageMode ? _imagePath != null : _videoPath != null;
 
     return LayoutBuilder(
       builder: (context, cons) {
-        // 目标场景判定：只有「横屏 + 画布比例 16:9」才做特殊处理，其它比例完全不动
-        final is169 = (_landscape && (_canvasRatio - 16 / 9).abs() < 0.001);
-        // 预览区可用高度：预览卡在 Column 里是非弹性子节点，LayoutBuilder 的 maxHeight
-        // 是无界的 → 正常场景保持「不设上限」，卡片尺寸和以前完全一样（不受影响）。
-        // 只有「横屏 + 画布横向」这一种情况（横屏选 16:9），卡片高度会被宽度
-        // 算成整屏高，才用真实屏高兜底收一下。
-        // 目标场景：**只有**「横屏 + 画布比例选 16:9」这一个组合（别的比例一律不动）
-        final halfWideCanvas = is169;
-        final mediaH = MediaQuery.sizeOf(context).height;
-        final availH = (halfWideCanvas
-                ? mediaH * 0.55
-                : (cons.maxHeight.isFinite ? cons.maxHeight : double.infinity)) -
-            8;
-        // 只有「横屏 + 16:9」时，这块大画布会把预览撑满屏 → 预览整体按 3/4 显示
-        //（画布和手机一起缩）；导出仍用完整画布，手机上小一点没关系，能看到整体效果即可
-        final pvHalf = is169 ? 0.75 : 1.0;
-        // 竖屏：9:16 等原比例，高度上限 56% 防超高
-        final portH =
-            math.min(math.min(236.0, (w - 28) * 0.62) * r0, availH * 0.56) *
-                pvHalf;
+        // 预览区真实可用尺寸：手机竖排时是 Flexible 分到的空间，pad 横排时是左半屏
+        final maxW = cons.maxWidth;
+        final maxH = cons.maxHeight.isFinite ? cons.maxHeight : 520.0;
+        // 竖屏：几乎铺满预览区（手机竖排时预览区已按 3:2 分到 ~60% 屏高，
+        // pad / 18 Fold 展开态是左半屏全高 → 竖屏画布都能用满这块空间）
+        final portH = math.min(maxW * .96 * r0, maxH * .97);
         final portW = portH / r0;
-        // 横屏：画布比例 = 竖屏比例交换（9:16 → 16:9），仅做尺寸缩放
-        final landH = math.min((w - 28) / r0, availH * 0.56) * pvHalf;
-        final landW = landH * r0;
+        // 横屏：铺满预览区可用宽度（超出高度上限时按高度反算宽度）。
+        // 之前横屏统一乘 0.56，横屏 + 16:9 还额外乘 0.75 → 画布明显偏小。
+        var landW = maxW;
+        if (landW / rLand > maxH * .97) landW = maxH * .97 * rLand;
+        final landH = landW / rLand;
         final s0 = portW / cw0; // 竖屏：画布 → 预览缩放
-        final s1 = landW / ch0; // 横屏：画布转 90° 后的预览缩放
+        final s1 = landW / cwR; // 横屏：旋转后画布 → 预览缩放
 
         return Center(
           child: AnimatedBuilder(
@@ -924,19 +1103,17 @@ class _ComposeScreenState extends State<ComposeScreen>
                   (t0.screenX - padE) +
                   _shellDx;
 
-              // ── 横屏（旋转 90°）：按旋转后坐标再套一次导出公式 ──
-              final rxE = (t0.caseHeight - (t0.screenY + t0.screenH)).toDouble();
-              final ryE = t0.screenX.toDouble();
-              final rwE = t0.screenH.toDouble();
-              final rhE = t0.screenW.toDouble();
-              final padR = (rwE * 0.06).round();
-              final shellWr = rwE + padR * 2;
-              final shellHr = rhE + padR * 2;
-              final cwR = ch0.toDouble();
-              final chR = cw0.toDouble();
+              // ── 横屏（旋转 90°）：直接用旋转模板跑 _canvasFor 的结果（= 导出） ──
+              // 旧实现用「顺时针」公式推旋转后的屏幕坐标，但壳图是逆时针转的
+              // （RotatedBox quarterTurns:3 / rotatedCounterClockwise），且假设
+              // 横屏画布 = 竖屏画布宽高互换；非对称壳或 pad 取整不等时会向右错位。
               final pvR = boxW / cwR;
-              final ccxR = ((cwR - shellWr) / 2).round() - (rxE - padR) + _shellDx;
-              final ccyR = ((chR - shellHr) / 2).round() - (ryE - padR) + _shellDy;
+              final ccxR = ccxR0 + _shellDx;
+              final ccyR = ccyR0 + _shellDy;
+              final rxE = rotT.screenX.toDouble();
+              final ryE = rotT.screenY.toDouble();
+              final rwE = rotT.screenW.toDouble();
+              final rhE = rotT.screenH.toDouble();
               final ccyE = ((chE - shellHe) / 2).round() -
                   (t0.screenY - padE) +
                   _shellDy;
@@ -1015,7 +1192,9 @@ class _ComposeScreenState extends State<ComposeScreen>
                       width: rwE * pvR,
                       height: rhE * pvR,
                       child: ClipRRect(
-                        borderRadius: t0.cornerBR(pvR),
+                        // 横屏圆角：逆时针旋转后原右边大圆角→上边、原左边小圆角→下边
+                        // 必须用带 rotatedCcw 的 rotT，不能再用竖屏 t0 按左右分
+                        borderRadius: rotT.cornerBR(pvR),
                         child: RotatedBox(
                           quarterTurns: _contentTurns,
                           child: Image.file(
@@ -1031,16 +1210,15 @@ class _ComposeScreenState extends State<ComposeScreen>
                   Positioned(
                     left: ccxR * pvR,
                     top: ccyR * pvR,
-                    width: t0.caseHeight * pvR,
-                    height: t0.caseWidth * pvR,
+                    width: rotT.caseWidth * pvR,
+                    height: rotT.caseHeight * pvR,
                     child: RotatedBox(
                       quarterTurns: 3,
                       child: Stack(
                         children: [
                           Positioned.fill(
                             child: _buildCaseImage(
-                                _colorPaths[_colorSelId] ??
-                                    widget.template.casePath),
+                                _colorPaths[_colorSelId] ?? t0.casePath),
                           ),
                           if (_showGuide)
                             Positioned.fill(
@@ -1453,83 +1631,99 @@ class _ComposeScreenState extends State<ComposeScreen>
   }
 
   /// 颜色切换卡（≥2 色才显示）
-  Widget _buildColorCard() {
-    if (_colorVariants.length < 2) return const SizedBox.shrink();
+  /// 玻璃卡片外壳（手机 ListView 与 18 Fold 外屏单卡共用外观）
+  Widget _glassCard({
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(14),
+  }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      padding: padding,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: glassCardGradient(),
         border: Border.all(color: glassCardBorder(), width: 1.5),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('颜色',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final v in _colorVariants)
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _composing ? null : () => _pickColor(v),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: v.templateId == _colorSelId
-                                  ? AppColors.accent
-                                  : Colors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  _lighten(Color(v.color), .28),
-                                  Color(v.color),
-                                  _darken(Color(v.color), .18),
-                                ],
-                              ),
-                              border: Border.all(
-                                  color: Colors.white.withValues(alpha: .9),
-                                  width: 1.5),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          v.name,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: v.templateId == _colorSelId
-                                ? FontWeight.w800
-                                : FontWeight.w700,
+      child: child,
+    );
+  }
+
+  Widget _buildColorCard() {
+    if (_colorVariants.length < 2) return const SizedBox.shrink();
+    return _glassCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: _buildColorInner(),
+    );
+  }
+
+  /// 颜色卡内容（无外框）：标题 + 配色圆点
+  Widget _buildColorInner() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('颜色',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final v in _colorVariants)
+              Expanded(
+                child: GestureDetector(
+                  onTap: _composing ? null : () => _pickColor(v),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
                             color: v.templateId == _colorSelId
                                 ? AppColors.accent
-                                : AppColors.textSub,
+                                : Colors.transparent,
+                            width: 2,
                           ),
                         ),
-                      ],
-                    ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                _lighten(Color(v.color), .28),
+                                Color(v.color),
+                                _darken(Color(v.color), .18),
+                              ],
+                            ),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: .9),
+                                width: 1.5),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        v.name,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: v.templateId == _colorSelId
+                              ? FontWeight.w800
+                              : FontWeight.w700,
+                          color: v.templateId == _colorSelId
+                              ? AppColors.accent
+                              : AppColors.textSub,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-        ],
-      ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1547,6 +1741,14 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   /// 模式切换卡：图片 / 长截图（仅图片创作显示）
   Widget _buildModeSwitchCard() {
+    return _glassCard(
+      padding: const EdgeInsets.all(10),
+      child: _buildModeSegRow(),
+    );
+  }
+
+  /// 模式切换行（无外框）：图片 / 长截图
+  Widget _buildModeSegRow() {
     Widget seg(String label, bool on, VoidCallback onTap) {
       return Expanded(
         child: GestureDetector(
@@ -1578,36 +1780,33 @@ class _ComposeScreenState extends State<ComposeScreen>
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-      ),
-      child: Row(
-        children: [
-          seg('图片', !_longMode, () {
-            if (_longMode) setState(() => _longMode = false);
-          }),
-          const SizedBox(width: 10),
-          seg('长截图', _longMode, () {
-            if (!_longMode) {
-              setState(() {
-                _longMode = true;
-                _ratio = 0.8;
-                _shellDx = 0;
-                _shellDy = 0;
-              });
-              _switchOrient(false);
-            }
-          }),
-        ],
-      ),
+    return Row(
+      children: [
+        seg('图片', !_longMode, () {
+          if (_longMode) setState(() => _longMode = false);
+        }),
+        const SizedBox(width: 10),
+        seg('长截图', _longMode, () {
+          if (!_longMode) {
+            setState(() {
+              _longMode = true;
+              _ratio = 0.8;
+              _shellDx = 0;
+              _shellDy = 0;
+            });
+            _switchOrient(false);
+          }
+        }),
+      ],
     );
   }
 
   Widget _buildOrientRatioCard() {
+    return _glassCard(child: _buildOrientRatioInner());
+  }
+
+  /// 方向与画布比例内容（无外框）
+  Widget _buildOrientRatioInner() {
     final portrait = !_landscape;
     // 顺序固定（不随方向变化）
     const labels = ['9:16', '3:4', '4:3', '1:1', '16:9', 'A4', 'A4横', '自定义'];
@@ -1700,68 +1899,170 @@ class _ComposeScreenState extends State<ComposeScreen>
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '方向与画布比例',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 左 30%：竖屏 / 横屏
-              SizedBox(
-                width: 90,
-                child: Column(
-                  children: [
-                    orientBtn('竖屏', Icons.crop_portrait, portrait,
-                        () => _switchOrient(false)),
-                    const SizedBox(height: 8),
-                    orientBtn('横屏', Icons.crop_landscape, !portrait,
-                        () => _switchOrient(true)),
-                  ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '方向与画布比例',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 左 30%：竖屏 / 横屏
+            SizedBox(
+              width: 90,
+              child: Column(
+                children: [
+                  orientBtn('竖屏', Icons.crop_portrait, portrait,
+                      () => _switchOrient(false)),
+                  const SizedBox(height: 8),
+                  orientBtn('横屏', Icons.crop_landscape, !portrait,
+                      () => _switchOrient(true)),
+                ],
+              ),
+            ),
+            // 白分隔线
+            Container(
+              width: 1,
+              height: 84,
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              color: const Color(0xFFF0F3F9),
+            ),
+            // 右 70%：比例 3x2
+            Expanded(
+              child: Column(
+                children: [
+                  Row(children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(child: ratioBtn(i)),
+                    ],
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    for (var i = 3; i < 6; i++) ...[
+                      if (i > 3) const SizedBox(width: 8),
+                      Expanded(child: ratioBtn(i)),
+                    ],
+                  ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// 透明模板：背景面板内容（色块 / 背景图 / 模糊 / 长截图镜像 / 变换滑杆）
+  Widget _buildBgPanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle('背景'),
+        const SizedBox(height: 8),
+        buildBgColorPalette(),
+        const SizedBox(height: 10),
+        if (bgFromContent) ...[
+          buildAutoColorRow(),
+        ] else ...[
+          buildBgImageRow(),
+          const SizedBox(height: 10),
+          buildBgBlurRow(),
+        ],
+        // 长截图：背景镜像复制开关
+        if (_longMode) ...[
+          const SizedBox(height: 8),
+          Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: AppColors.fillSoft,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('启用镜像复制背景',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text)),
                 ),
-              ),
-              // 白分隔线
-              Container(
-                width: 1,
-                height: 84,
-                margin: const EdgeInsets.symmetric(horizontal: 10),
-                color: const Color(0xFFF0F3F9),
-              ),
-              // 右 70%：比例 3x2
-              Expanded(
-                child: Column(
-                  children: [
-                    Row(children: [
-                      for (var i = 0; i < 3; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: ratioBtn(i)),
-                      ],
-                    ]),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      for (var i = 3; i < 6; i++) ...[
-                        if (i > 3) const SizedBox(width: 8),
-                        Expanded(child: ratioBtn(i)),
-                      ],
-                    ]),
-                  ],
+                Switch.adaptive(
+                  value: _bgMirror,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppColors.accent,
+                  onChanged: (v) => setState(() => _bgMirror = v),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
-      ),
+        // 有背景图时滑杆平滑展开
+        ClipRect(
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: (bgFromContent || (bgBlurOn && bgImagePath != null))
+                ? const SizedBox.shrink()
+                : buildBgTransformRow(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 设计壳卡（缩放 + 水平/垂直位置）
+  Widget _buildShellCard() {
+    return _glassCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      child: _buildShellCardInner(),
+    );
+  }
+
+  /// 设计壳卡内容（无外框）
+  Widget _buildShellCardInner() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('设计壳',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        _shellSlider(
+          label: '缩放',
+          value: (_ratio - 0.25) / (1.0 - 0.25),
+          text: '${(_ratio * 100).toStringAsFixed(0)}%',
+          onChanged: _composing
+              ? null
+              : (v) => setState(() {
+                    _ratio = 0.25 + v * 0.75;
+                    _shellDx = _shellDx.clamp(-_shellMaxDx, _shellMaxDx);
+                    _shellDy = _shellDy.clamp(-_shellMaxDy, _shellMaxDy);
+                  }),
+        ),
+        _shellSlider(
+          label: '水平位置',
+          value: (_shellDx + _shellMaxDx) / (2 * math.max(_shellMaxDx, .001)),
+          text:
+              '${(((_shellDx + _shellMaxDx) / (2 * math.max(_shellMaxDx, .001))) * 100).round()}%',
+          onChanged: _composing
+              ? null
+              : (v) => setState(() => _shellDx = (v * 2 - 1) * _shellMaxDx),
+        ),
+        _shellSlider(
+          label: '垂直位置',
+          value: (_shellDy + _shellMaxDy) / (2 * math.max(_shellMaxDy, .001)),
+          text:
+              '${(((_shellDy + _shellMaxDy) / (2 * math.max(_shellMaxDy, .001))) * 100).round()}%',
+          onChanged: _composing
+              ? null
+              : (v) => setState(() => _shellDy = (v * 2 - 1) * _shellMaxDy),
+        ),
+      ],
     );
   }
 
@@ -1963,6 +2264,137 @@ class _ComposeScreenState extends State<ComposeScreen>
   }
 
   // ---------- 底部操作栏 ----------
+  /// 18 Fold 合盖外屏：右下竖向导出胶囊
+  /// 几何与右下 Tab 胶囊一致（宽 56 / 右 6 / 底 12）；完成态向下追加「存 / 享 / 库」三小钮
+  Widget _buildFoldOuterDock() {
+    final isImg = widget.imageMode;
+    final canExport = isImg
+        ? (_imagePath != null && !_composing)
+        : _canExport;
+    final pct = (_progress.clamp(0.0, 1.0) * 100).round();
+    final icon = isImg
+        ? Icons.image_outlined
+        : (widget.mode == ComposeMode.live
+            ? Icons.motion_photos_on_outlined
+            : Icons.movie_outlined);
+    return Container(
+      width: kFoldOuterDockWidth,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: AppColors.card.withValues(alpha: .94),
+        borderRadius: BorderRadius.circular(kFoldOuterDockWidth / 2),
+        border: Border.all(color: AppColors.divider, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: AppColors.isDark ? .35 : .10),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: canExport ? (isImg ? _exportImage : _exportVideo) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 46,
+              height: 82,
+              decoration: BoxDecoration(
+                color: _composing
+                    ? const Color(0xFFEAF3EA)
+                    : (canExport ? AppColors.accent : const Color(0xFFDDE2EA)),
+                borderRadius: BorderRadius.circular(23),
+              ),
+              child: _composing
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: const Color(0xFF34C759),
+                            value: _progress.clamp(0.0, 1.0),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text('$pct%',
+                            style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF1E7B38))),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(icon,
+                            size: 18,
+                            color: canExport ? Colors.white : AppColors.textFaint),
+                        const SizedBox(height: 4),
+                        for (final ch in (isImg ? '导图' : '导出').split(''))
+                          Text(ch,
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                  color: canExport
+                                      ? Colors.white
+                                      : AppColors.textFaint)),
+                      ],
+                    ),
+            ),
+          ),
+          if (_done) ...[
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(vertical: 5),
+              color: AppColors.divider,
+            ),
+            _dockMini(Icons.download_outlined, '存', () => _saveToAlbum()),
+            const SizedBox(height: 4),
+            _dockMini(Icons.ios_share, '享',
+                () => _shareFile(_donePath!, '已生成')),
+            const SizedBox(height: 4),
+            _dockMini(
+                Icons.photo_library_outlined, '库', _openExportedPreview),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _dockMini(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 46,
+        height: 44,
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(23),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: AppColors.accent),
+            const SizedBox(height: 1),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accent)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionBar() {
     // 操作栏：总高60、按钮显式高50、上下各5、左右各10（与外圈对齐）
     // 液态玻璃：比主底栏更实一点（要压住按钮、保证可读），原实现是

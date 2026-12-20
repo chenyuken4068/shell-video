@@ -448,7 +448,7 @@ void main() {
       final hd = jsonDecode(
           File('${root.path}/assets/hd_templates.json').readAsStringSync()) as Map;
       final models = hd['models'] as Map<String, dynamic>;
-      expect(models.length, 45);
+      expect(models.length, 46);
       var colors = 0;
       for (final e in models.entries) {
         final zp = File('${root.path}/hd/${e.value['zip']}');
@@ -472,7 +472,7 @@ void main() {
               reason: '${c.key} 圆角过大');
         }
       }
-      expect(colors, 153);
+      expect(colors, 154);
     });
 
     test('颜色变体表：首色为基准色、每个变体都有展示图且都在 HD 清单中', () {
@@ -504,8 +504,8 @@ void main() {
           expect(f.existsSync(), isTrue, reason: '缺少展示图文件 $id');
         }
       }
-      expect(groups, 39);
-      expect(variants, 145);
+      expect(groups, 40);
+      expect(variants, 146);
     });
 
     test('异常双机配色不开放切换，幽灵机型入口已移除', () {
@@ -550,7 +550,7 @@ void main() {
       expect(update.contains('本版本更新内容'), isTrue);
       final manifest = jsonDecode(File('${root.path}/version.json').readAsStringSync());
       expect(manifest['version'], '3.3.12');
-      expect(manifest['build'], '403');
+      expect(manifest['build'], '412');
     });
 
     test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {
@@ -558,7 +558,7 @@ void main() {
       final map = RegExp(r"'(builtin_[a-z0-9_]+)':\s*'([^']+\.(?:png|webp))'")
           .allMatches(src)
           .toList();
-      expect(map.length, 154);
+      expect(map.length, 155);
       for (final m in map) {
         final f = File('${root.path}/${m.group(2)}');
         expect(f.existsSync(), isTrue, reason: '死链 ${m.group(2)}');

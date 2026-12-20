@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
 
 
 
@@ -546,7 +547,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
   }
 
-  Widget _cardRecent() {
+  Widget _cardRecent({int columns = 3}) {
     return _homeCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,7 +561,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             )
                           else
                             GridView.count(
-                              crossAxisCount: 3,
+                              crossAxisCount: columns,
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               mainAxisSpacing: 10,
@@ -625,6 +626,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pad = isPadLandscape(context);
+    // 18 Fold 合盖外屏：手机单列布局，但右侧给右下竖胶囊让出 72，底部不需要底栏留白
+    final outer = isFoldOuter(context);
 
     return Stack(
       children: [
@@ -635,28 +639,78 @@ class _HomeScreenState extends State<HomeScreen> {
 
           top: 0,
 
-          left: 14,
+          left: 0,
 
-          right: 14,
+          right: 0,
 
           bottom: 0,
 
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(0, 100, 0, 140),
+          child: pad
 
-            child: Column(
-
-              children: [
-                // 卡 A：开始创作（视频 / 图片）
-                                ..._homeCards(),
-
-                const SizedBox(height: 14),
-                
-              ],
-
-            ),
-
-          ),
+              ? LayoutBuilder(builder: (context, cons) {
+                  // pad / 小米 18 Fold 展开：按屏幕宽度比例分栏
+                  // 左区 0–48% · 间隔 48–52% · 右 UI 52–90% · 间隔 90–92% · Tab 区 92–100%
+                  final w = cons.maxWidth;
+                  final leftW = w * 0.48;
+                  final gap1 = w * 0.04;
+                  final rightW = w * 0.38;
+                  final gap2 = w * 0.02;
+                  final dockZone = w * 0.08;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 100, bottom: 24),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 左区 0–48%：开始创作 / 添加新壳 / 模板库 / 背景库（区内左 20、右 12 缩进）
+                        SizedBox(
+                          width: leftW,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(left: 20, right: 12),
+                            child: Column(
+                              children: [
+                                _cardCreate(),
+                                const SizedBox(height: 14),
+                                _cardNewShell(),
+                                const SizedBox(height: 14),
+                                _cardTplLib(),
+                                const SizedBox(height: 14),
+                                _cardBgLib(),
+                                const SizedBox(height: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: gap1),
+                        // 右 UI 52–90%：最近作品（两列）
+                        SizedBox(
+                          width: rightW,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Column(
+                              children: [
+                                _cardRecent(columns: 2),
+                                const SizedBox(height: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: gap2),
+                        // Tab 区 92–100%：留给右下角竖向胶囊
+                        SizedBox(width: dockZone),
+                      ],
+                    ),
+                  );
+                })
+              : SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                      0, 100, outer ? kFoldOuterDockInset : 0, outer ? 24 : 140),
+                  child: Column(
+                    children: [
+                      ..._homeCards(),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
+                ),
 
         ),
 // 标题（顶栏统一 y=40）

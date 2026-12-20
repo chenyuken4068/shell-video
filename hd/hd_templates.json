@@ -1589,6 +1589,23 @@
           "r2": 475
         }
       }
+    },
+    "xiaomi_18fold_inner": {
+      "name": "小米 18 Fold 内屏",
+      "zip": "xiaomi_18fold_inner.zip",
+      "size": 58243,
+      "sha256": "64d912b188603f17a65c9e5c164184edbb2c350e6f51a11a8a4bbccb19118e0c",
+      "colors": {
+        "xiaomi_18fold_inner_c1": {
+          "file": "xiaomi_18fold_inner_c1.png",
+          "x": 67,
+          "y": 48,
+          "w": 769,
+          "h": 544,
+          "r": 42,
+          "r2": 42
+        }
+      }
     }
   }
 }

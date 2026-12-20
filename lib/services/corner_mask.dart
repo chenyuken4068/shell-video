@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:math' as math;
 
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -36,6 +35,39 @@ class CornerMask {
     img.fillCircle(image, x: rL - o, y: h - rL - 1 + o, radius: rL, color: white);
     img.fillCircle(image, x: w - rR - 1 + o, y: rR - o, radius: rR, color: white);
     img.fillCircle(image, x: w - rR - 1 + o, y: h - rR - 1 + o, radius: rR, color: white);
+
+    final png = img.encodePng(image);
+    await File(path).writeAsBytes(png);
+    return path;
+  }
+
+  /// 横屏（竖屏模板逆时针转 90° 后）：圆角变成【上边 / 下边】两组 ——
+  /// 原右边大圆角转到上边（rTop），原左边小圆角转到下边（rBottom）。
+  /// 与 [ensure] 的左右分不同，这里上边两角用 rTop，下边两角用 rBottom。
+  static Future<String> ensureTopBottom(
+      int w, int h, int rTop, int rBottom) async {
+    final rT = rTop.clamp(0, h ~/ 2);
+    final rB = rBottom.clamp(0, h ~/ 2);
+    final cache = await getTemporaryDirectory();
+    final dir = Directory(p.join(cache.path, 'masks'));
+    await dir.create(recursive: true);
+    final path = p.join(dir.path, 'mask_${w}x${h}_tb${rT}_${rB}.png');
+    if (await File(path).exists()) return path;
+
+    final image = img.Image(width: w, height: h);
+    image.clear(img.ColorRgb8(0, 0, 0));
+    final white = img.ColorRgb8(255, 255, 255);
+
+    // 竖向中段：顶部按 rT、底部按 rB 左右内缩
+    img.fillRect(image, x1: rT, y1: 0, x2: w - rT - 1, y2: h - rB - 1, color: white);
+    img.fillRect(image, x1: rB, y1: rT, x2: w - rB - 1, y2: h - 1, color: white);
+    // 水平中段：上下各让 rT / rB
+    img.fillRect(image, x1: 0, y1: rT, x2: w - 1, y2: h - rB - 1, color: white);
+    // 四角圆弧：上面两角 rT，下面两角 rB
+    img.fillCircle(image, x: rT, y: rT, radius: rT, color: white);
+    img.fillCircle(image, x: w - rT - 1, y: rT, radius: rT, color: white);
+    img.fillCircle(image, x: rB, y: h - rB - 1, radius: rB, color: white);
+    img.fillCircle(image, x: w - rB - 1, y: h - rB - 1, radius: rB, color: white);
 
     final png = img.encodePng(image);
     await File(path).writeAsBytes(png);

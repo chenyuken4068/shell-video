@@ -1,6 +1,6 @@
 {
   "version": "3.3.12",
-  "build": "403",
+  "build": "412",
   "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.12.apk",
   "releaseUrl": "https://github.com/chenyuken4068/shell-video/releases/latest",
   "size": "28 MB",
@@ -15,8 +15,16 @@
       "优化高斯模糊效果"
     ],
     [
-      "2",
-      "优化背景自动取色效果"
+      "3",
+      "Pad 横屏适配（左侧导航栏 / 创作页双列布局）；按机型市场名（ro.product.marketname）判断平板"
+    ],
+    [
+      "3",
+      "Pad 横屏适配（左侧导航栏 / 创作页双列布局）"
+    ],
+    [
+      "4",
+      "模板库新增 小米 18 Fold 内屏（独立标定，不共用外屏数据）"
     ],
     [
       "§",

@@ -14,6 +14,7 @@ import 'dart:io';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
 import 'package:flutter/services.dart';
 
 import 'package:video_player/video_player.dart';
@@ -209,6 +210,9 @@ class LibraryScreenState extends State<LibraryScreen> {
     @override
 
   Widget build(BuildContext context) {
+    final pad = isPadLandscape(context);
+    // 18 Fold 合盖外屏：仍 2 列，但右侧给右下竖胶囊让出 72，底部不需要底栏留白
+    final outer = isFoldOuter(context);
 
     return Stack(
       children: [
@@ -221,7 +225,8 @@ class LibraryScreenState extends State<LibraryScreen> {
 
           left: 14,
 
-          right: 14,
+          // pad：右侧让出竖向 Tab 胶囊的位置（外屏同理，让 72）
+          right: pad ? kPadDockInset : (outer ? kFoldOuterDockInset : 14),
 
           // 底部预留 0：卡片可一直滚到屏幕底，穿过悬浮底栏透出毛玻璃
 
@@ -240,10 +245,13 @@ class LibraryScreenState extends State<LibraryScreen> {
                       onRefresh: refresh,
 
                       child: GridView.builder(
-                        padding: const EdgeInsets.only(top: 98, bottom: 120),
+                        // pad / 外屏无底部导航，底部只留 24；手机留 120 给悬浮底栏
+                        padding: EdgeInsets.only(
+                            top: 98, bottom: (pad || outer) ? 24 : 120),
                         physics: const AlwaysScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          // pad 横屏：5 列；手机：2 列
+                          crossAxisCount: pad ? 5 : 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                           childAspectRatio: 3 / 4,
@@ -484,11 +492,14 @@ class LibraryScreenState extends State<LibraryScreen> {
   /// 第 2 层悬浮底栏：全选 / 下载 / 分享 / 删除
   Widget _batchBar() {
     final all = _items.isNotEmpty && _selected.length == _items.length;
+    final pad = isPadLandscape(context);
+    final outer = isFoldOuter(context);
     return Positioned(
       left: 16,
-      right: 16,
-      // 主悬浮底栏：bottom 16 + 高度 64 = top 80 → 这里 90（留 10px 间距）
-      bottom: 90 + MediaQuery.paddingOf(context).bottom,
+      // pad / 外屏：贴底并让出右下竖向 Tab 胶囊
+      right: pad ? kPadDockInset : (outer ? kFoldOuterDockInset : 16),
+      // 手机：主悬浮底栏 bottom 16 + 高度 64 = top 80 → 这里 90（留 10px 间距）
+      bottom: (pad || outer) ? 16 : 90 + MediaQuery.paddingOf(context).bottom,
       child: AppGlass(
         height: 58,
         radius: 29,

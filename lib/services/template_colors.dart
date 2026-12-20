@@ -274,6 +274,10 @@ const Map<String, List<ColorVariant>> kColorVariants = {
     ColorVariant('西野红', 'builtin_xiaomi_18fold_c2', 0xFF9F2838),
     ColorVariant('黑色', 'builtin_xiaomi_18fold_c3', 0xFF626266),
   ],
+  // ── xiaomi_18fold 内屏（折叠内屏，独立标定）──
+  'builtin_xiaomi_18fold_inner_c1': [
+    ColorVariant('西野红', 'builtin_xiaomi_18fold_inner_c1', 0xFF9E2B3C),
+  ],
 };
 
 /// 模板库展示图（正反图）: templateId → assets 路径
@@ -432,4 +436,5 @@ const Map<String, String> kTemplateDisplayFile = {
   'builtin_xiaomi_18fold_c1': 'assets/templates/xiaomi_18fold_c1_display.webp',
   'builtin_xiaomi_18fold_c2': 'assets/templates/xiaomi_18fold_c2_display.webp',
   'builtin_xiaomi_18fold_c3': 'assets/templates/xiaomi_18fold_c3_display.webp',
+  'builtin_xiaomi_18fold_inner_c1': 'assets/templates/xiaomi_18fold_inner_c1_display.webp',
 };

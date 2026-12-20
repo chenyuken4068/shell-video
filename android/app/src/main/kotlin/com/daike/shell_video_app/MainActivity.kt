@@ -3,6 +3,7 @@ package com.daike.shell_video_app
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.os.Build
 import android.util.Log
 import com.itgsa.animation.sharedview.ViewAnimationConfig
 import com.itgsa.animation.sharedview.ViewAnimationListener
@@ -24,10 +25,50 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val TAG = "ShellVideoSharedView"
         internal const val CHANNEL = "com.daike.shell_video_app/shared_view"
+
+        private val systemProperties by lazy {
+            runCatching {
+                Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            }.getOrNull()
+        }
+
+        private fun systemProperty(name: String): String = runCatching {
+            systemProperties?.invoke(null, name) as? String
+        }.getOrDefault("").orEmpty()
+
+        /** 机型市场名：小米 / HyperOS 的 ro.product.marketname（如 Xiaomi Pad 6 Pro），兜底 Build.MODEL */
+        private fun marketName(): String {
+            val m = systemProperty("ro.product.marketname")
+            return if (m.isNotBlank()) m else (Build.MODEL ?: "")
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.daike.shell_video_app/device_profile")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "profile") {
+                    try {
+                        val cfg = resources.configuration
+                        result.success(mapOf(
+                            "marketName" to marketName(),
+                            "model" to (Build.MODEL ?: ""),
+                            "brand" to (Build.BRAND ?: ""),
+                            "manufacturer" to (Build.MANUFACTURER ?: ""),
+                            "device" to (Build.DEVICE ?: ""),
+                            "characteristics" to systemProperty("ro.build.characteristics"),
+                            "smallestWidthDp" to cfg.smallestScreenWidthDp,
+                            "widthDp" to cfg.screenWidthDp,
+                            "heightDp" to cfg.screenHeightDp,
+                            "sdkInt" to Build.VERSION.SDK_INT,
+                        ))
+                    } catch (t: Throwable) {
+                        result.error("E", t.message, null)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

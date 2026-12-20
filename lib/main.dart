@@ -2,6 +2,7 @@ import 'package:ffmpeg_kit_flutter_video/ffmpeg_kit_config.dart';
 import 'package:flutter/material.dart';
 
 import 'services/app_log.dart';
+import 'services/device_profile.dart';
 import 'services/app_settings.dart';
 import 'services/shared_view.dart';
 // 让 AOT 编译把 SharedView 目标页入口纳入程序；函数上的 vm:entry-point 防止被裁剪
@@ -17,6 +18,10 @@ import 'services/template_store.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppLog.install();
+  // 机型识别（平板 / 小米 18 Fold）：首帧前读取，否则布局判定拿不到机型
+  try {
+    await DeviceProfile.load();
+  } catch (_) {}
   // 预热金标联盟 SharedView Kit 支持状态（不支持时模板卡点击直接回退普通跳转）
   SharedViewBridge.warmUp();
 

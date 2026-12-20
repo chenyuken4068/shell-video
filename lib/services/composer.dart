@@ -234,6 +234,12 @@ class Composer {
     }
     final rl = (t.cornerR * k).round();
     final rr = (t.rightCornerR * k).round();
+    // 横屏模板是竖屏模板逆时针转 90°：原左边（cornerR）变成下边，
+    // 原右边（rightCornerR）变成上边 → 圆角遮罩按「上/下」分，不能再按「左/右」分，
+    // 否则一边多裁、一边圆角露边。
+    if (t.rotatedCcw) {
+      return CornerMask.ensureTopBottom(outW, outH, rr, rl);
+    }
     return CornerMask.ensure(outW, outH, rl, rr);
   }
 
@@ -393,7 +399,6 @@ class Composer {
     final sh = math.max(1, (template.screenH * k).round());
     final sx = (template.screenX * k).round();
     final sy = (template.screenY * k).round();
-    final sr = math.max(0, (template.cornerR * k).round());
 
     // 与视频合成一致：R 角裁切 + 四边裁 2px + 画布外扩 2% 白底
     final maskPath = await _maskFor(template, sw, sh, k);
@@ -564,6 +569,7 @@ class Composer {
       cornerR2: (t.cornerR2 * k).round(),
       builtIn: t.builtIn,
       isTransparent: t.isTransparent,
+      rotatedCcw: t.rotatedCcw,
     );
   }
 

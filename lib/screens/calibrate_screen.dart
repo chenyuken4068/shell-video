@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
 
 import '../services/bg_presets.dart';
 import 'package:path_provider/path_provider.dart';
@@ -747,6 +748,7 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
     final rx2 = _x2.round(), ry2 = _y2.round();
     final rr = _cornerR.round();
     final rMax = math.min(_iw, _ih) * 0.3;
+    final pad = isPadLandscape(context);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -762,7 +764,8 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
       ),
       body: Stack(
         children: [
-          Column(
+          Flex(
+            direction: pad ? Axis.horizontal : Axis.vertical,
             children: [
           // 预览区（白底 iOS 风格，壳图居中卡片化）
           Expanded(
@@ -818,7 +821,13 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
           ),
           const SizedBox(height: 14),
           // 参数面板（紧凑）
-          Container(
+          Flexible(
+                fit: pad ? FlexFit.tight : FlexFit.loose,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: pad ? 420 : double.infinity),
+                  child: SingleChildScrollView(
+                    child: Container(
             padding: EdgeInsets.fromLTRB(
                 16, 8, 16, 10 + MediaQuery.of(context).padding.bottom),
             decoration: BoxDecoration(
@@ -1106,6 +1115,9 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
               ],
             ),
           ),
+                  ),
+                ),
+              ),
         ],
       ),
           // 悬浮抠图进度卡（风格同视频合成台圆环）

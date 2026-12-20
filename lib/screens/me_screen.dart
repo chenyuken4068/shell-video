@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../widgets/pad_util.dart';
+import '../services/device_profile.dart';
 import 'package:flutter/services.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
@@ -298,6 +300,16 @@ class _MeScreenState extends State<MeScreen> {
   @override
 
   Widget build(BuildContext context) {
+    final pad = isPadLandscape(context);
+    // 18 Fold 合盖外屏：单列内容，右侧给右下竖胶囊让出 72
+    final outer = isFoldOuter(context);
+    final docked = pad || outer;
+    // pad：列表限宽 640 居中，右侧让出竖向 Tab 胶囊；手机：原来左右 14、底部留 96
+    final side = pad
+        ? ((MediaQuery.sizeOf(context).width - kPadDockInset - 640) / 2)
+            .clamp(14.0, 200.0)
+            .toDouble()
+        : 0.0;
 
     return Stack(
       children: [
@@ -307,15 +319,15 @@ class _MeScreenState extends State<MeScreen> {
 
           top: 0,
 
-          left: 14,
+          left: pad ? 0 : 14,
 
-          right: 14,
+          right: pad ? kPadDockInset : (outer ? kFoldOuterDockInset : 14),
 
-          bottom: 96,
+          bottom: docked ? 0 : 96,
 
           child: ListView(
 
-            padding: const EdgeInsets.only(top: 98),
+            padding: EdgeInsets.only(top: 98, left: side, right: side, bottom: docked ? 24 : 0),
 
             physics: const AlwaysScrollableScrollPhysics(),
 
@@ -1414,9 +1426,14 @@ class _SettingsScreenState extends State<_SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pad = isPadLandscape(context);
     return Scaffold(
       backgroundColor: AppColors.bg,
-      body: Column(
+      body: Row(
+        children: [
+          Expanded(
+            flex: pad ? 2 : 6,
+            child: Column(
         children: [
           const _SettingsHeader(title: '设置'),
           Expanded(
@@ -1490,6 +1507,16 @@ class _SettingsScreenState extends State<_SettingsScreen> {
               ],
             ),
           ),
+        ],
+      ),
+          ),
+          if (pad) ...[
+            const VerticalDivider(width: 1),
+            Expanded(
+              flex: 4,
+              child: _ExportSettingsPage(initial: _s),
+            ),
+          ],
         ],
       ),
     );
@@ -1871,11 +1898,16 @@ class _TplSortPageState extends State<_TplSortPage> {
 
   @override
   Widget build(BuildContext context) {
+    // 仅小米 18 Fold：模板库分组走右下竖胶囊（一屏 6 个，其余上滑）→ 排序页显示「前 6」分区
+    final isFold = DeviceProfile.isXiaomi18Fold;
     return _SortScaffold(
       title: '模板库排序',
-      hint: '拖动右侧 ≡ 调整分组顺序，点眼睛隐藏/显示',
+      hint: isFold
+          ? '拖动右侧 ≡ 调整顺序，点眼睛隐藏 / 显示\n前 6 个直接显示在右侧竖栏，其余上滑查看'
+          : '拖动右侧 ≡ 调整分组顺序，点眼睛隐藏/显示',
       order: _order,
       hidden: _hidden,
+      topCount: isFold ? 6 : null,
       onReorder: (oldI, newI) {
         setState(() {
                     final it = _order.removeAt(oldI);
@@ -1964,6 +1996,8 @@ class _SortScaffold extends StatelessWidget {
   final void Function(int, int) onReorder;
   final void Function(String) onToggle;
   final VoidCallback onReset;
+  /// 仅小米 18 Fold 传入（6）：前 N 个可见分组在竖栏里直接显示，其余上滑查看
+  final int? topCount;
 
   const _SortScaffold({
     required this.title,
@@ -1974,10 +2008,23 @@ class _SortScaffold extends StatelessWidget {
     required this.onToggle,
     required this.onReset,
     this.labelOf,
+    this.topCount,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 可见分组序号（1 起，跳过隐藏项）与「前 N」分区线所在的下标
+    final ords = <int, int>{};
+    int? bandAfter;
+    var seen = 0;
+    for (var i = 0; i < order.length; i++) {
+      if (hidden.contains(order[i])) continue;
+      seen++;
+      ords[i] = seen;
+      if (topCount != null && seen == topCount) bandAfter = i;
+    }
+    final showTop = topCount != null;
+    final hasMore = bandAfter != null && bandAfter < order.length - 1;
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
@@ -1999,6 +2046,7 @@ class _SortScaffold extends StatelessWidget {
                     gradient: glassCardGradient(),
                     border: Border.all(color: glassCardBorder(), width: 1.5),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: ReorderableListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -2013,16 +2061,59 @@ class _SortScaffold extends StatelessWidget {
                       final k = order[i];
                       final isHidden = hidden.contains(k);
                       final label = labelOf?.call(k) ?? k;
-                      return Container(
-                        key: ValueKey(k),
+                      final ord = ords[i];
+                      final bandHere = hasMore && bandAfter == i;
+                      final row = Container(
                         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border(
-                            bottom: BorderSide(color: Color(0xFFF2F5FA)),
+                            bottom: BorderSide(
+                              color: bandHere
+                                  ? Colors.transparent
+                                  : const Color(0xFFF2F5FA),
+                            ),
                           ),
                         ),
                         child: Row(
                           children: [
+                            if (showTop) ...[
+                              Container(
+                                width: 18,
+                                height: 18,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: (ord != null &&
+                                          ord <= topCount! &&
+                                          !isHidden)
+                                      ? AppColors.accent.withValues(alpha: .12)
+                                      : Colors.transparent,
+                                  border: Border.all(
+                                    color: (ord != null &&
+                                            ord <= topCount! &&
+                                            !isHidden)
+                                        ? AppColors.accent
+                                            .withValues(alpha: .45)
+                                        : AppColors.textFaint
+                                            .withValues(alpha: .5),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Text(
+                                  ord != null ? '$ord' : '–',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: (ord != null &&
+                                            ord <= topCount! &&
+                                            !isHidden)
+                                        ? AppColors.accent
+                                        : AppColors.textFaint,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                            ],
                             Expanded(
                               child: Text(label,
                                   style: TextStyle(
@@ -2051,6 +2142,40 @@ class _SortScaffold extends StatelessWidget {
                               index: i,
                               child: Icon(Icons.drag_handle,
                                   size: 20, color: AppColors.textFaint),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (!bandHere) {
+                        return Container(key: ValueKey(k), child: row);
+                      }
+                      return Container(
+                        key: ValueKey(k),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            row,
+                            // 「前 6 个」分区条：以下分组在竖栏里上滑查看
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF5F9FF),
+                                border: Border(
+                                  bottom:
+                                      BorderSide(color: Color(0xFFE4ECF6)),
+                                ),
+                              ),
+                              child: Text(
+                                '前 $topCount 个 · 竖栏直接可见   以下分组上滑查看',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.accent,
+                                ),
+                              ),
                             ),
                           ],
                         ),

@@ -15,6 +15,9 @@ class ShellTemplate {
   final bool builtIn;
   /// true = 全透明模板（屏幕区域透明，无需抠图，可带背景）
   final bool isTransparent;
+  /// true = 竖屏模板逆时针转 90° 得到的横屏模板：
+  /// cornerR（原左边）此时对应【下边】圆角，rightCornerR（原右边）对应【上边】圆角
+  final bool rotatedCcw;
 
   const ShellTemplate({
     required this.id,
@@ -30,6 +33,7 @@ class ShellTemplate {
     this.cornerR2 = 0,
     this.builtIn = false,
     this.isTransparent = false,
+    this.rotatedCcw = false,
   });
 
   ShellTemplate copyWith({
@@ -44,6 +48,7 @@ class ShellTemplate {
     int? cornerR,
     int? cornerR2,
     bool? isTransparent,
+    bool? rotatedCcw,
   }) {
     return ShellTemplate(
       id: id,
@@ -59,19 +64,30 @@ class ShellTemplate {
       cornerR2: cornerR2 ?? this.cornerR2,
       builtIn: builtIn,
       isTransparent: isTransparent ?? this.isTransparent,
+      rotatedCcw: rotatedCcw ?? this.rotatedCcw,
     );
   }
 
   /// 右侧圆角：没单独给（D 型屏）时沿用 cornerR
   int get rightCornerR => cornerR2 > 0 ? cornerR2 : cornerR;
 
-  /// 预览用：左边 cornerR，右边 rightCornerR（乘以缩放 k）
-  BorderRadius cornerBR(double k) => BorderRadius.only(
-        topLeft: Radius.circular(cornerR * k),
-        bottomLeft: Radius.circular(cornerR * k),
-        topRight: Radius.circular(rightCornerR * k),
-        bottomRight: Radius.circular(rightCornerR * k),
-      );
+  /// 预览用圆角（乘以缩放 k）：
+  /// 竖屏模板：左边 cornerR（小）、右边 rightCornerR（D 型屏大圆角）；
+  /// 横屏（rotatedCcw）模板：逆时针转 90° 后原右边变成【上边】、原左边变成【下边】，
+  /// 所以上边两角 = rightCornerR，下边两角 = cornerR（不能仍按左右分）。
+  BorderRadius cornerBR(double k) => rotatedCcw
+      ? BorderRadius.only(
+          topLeft: Radius.circular(rightCornerR * k),
+          topRight: Radius.circular(rightCornerR * k),
+          bottomLeft: Radius.circular(cornerR * k),
+          bottomRight: Radius.circular(cornerR * k),
+        )
+      : BorderRadius.only(
+          topLeft: Radius.circular(cornerR * k),
+          bottomLeft: Radius.circular(cornerR * k),
+          topRight: Radius.circular(rightCornerR * k),
+          bottomRight: Radius.circular(rightCornerR * k),
+        );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -120,6 +136,7 @@ class ShellTemplate {
         screenY: caseWidth - screenX - screenW,
         screenW: screenH,
         screenH: screenW,
+        rotatedCcw: true,
       );
 
   /// 壳图实际像素尺寸与标定几何不一致时（如旋转时按 4096 长边降采样），
@@ -158,5 +175,6 @@ class ShellTemplate {
         cornerR2: cornerR2,
         builtIn: builtIn,
         isTransparent: isTransparent,
+        rotatedCcw: rotatedCcw,
       );
 }

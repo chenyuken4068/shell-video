@@ -4,11 +4,11 @@ import '../theme/app_theme.dart';
 import 'dart:io';
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:path/path.dart' as p;
 
@@ -29,6 +29,7 @@ import '../services/shared_view.dart';
 import '../widgets/anchored_glass_menu.dart';
 import '../widgets/main_shell.dart' show gTplGroups, gTplHidden;
 import '../widgets/group_bar.dart';
+import '../widgets/pad_util.dart';
 
 import 'calibrate_screen.dart';
 
@@ -77,6 +78,7 @@ const _kModels = <_Model>[
   // 常用
 
   _Model(brand: '小米', series: '数字系列', model: '18 Fold', displayName: '小米 18 Fold', templateId: 'builtin_xiaomi_18fold_c1'),
+  _Model(brand: '小米', series: '数字系列', model: '18 Fold 内屏', displayName: '小米 18 Fold 内屏', templateId: 'builtin_xiaomi_18fold_inner_c1'),
   _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
   _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
   _Model(brand: '小米', series: '数字系列', model: '15 Ultra', displayName: '小米 15 Ultra', templateId: 'builtin_xiaomi_15ultra_c1'),
@@ -1064,7 +1066,33 @@ List<String> get _chips {
                     '模板库',
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                   ),
-                  const Spacer()
+                  const Spacer(),
+                  // 18 Fold 外屏：原底部 GroupBar 的「＋ 导入模板」上移到右上角圆钮
+                  if (isFoldOuter(context))
+                    GestureDetector(
+                      onTap: _importTemplate,
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: AppColors.fill,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: .85),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .06),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Icon(Icons.add_rounded,
+                            size: 20, color: AppColors.text),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1100,7 +1128,12 @@ List<String> get _chips {
 
                       : ListView.builder(
 
-                      padding: EdgeInsets.fromLTRB(14, safeTop + 72, 14, 120),
+                      padding: isPadLandscape(context)
+                          ? EdgeInsets.fromLTRB(178, safeTop + 72, 14, 24)
+                          : isFoldOuter(context)
+                              ? EdgeInsets.fromLTRB(
+                                  14, safeTop + 72, kFoldOuterDockInset, 24)
+                              : EdgeInsets.fromLTRB(14, safeTop + 72, 14, 120),
 
                       itemCount: _shown.length,
 
@@ -1208,6 +1241,23 @@ List<String> get _chips {
           ],
 
         ), 
+          if (isPadLandscape(context))
+            Positioned(
+              left: 12,
+              top: safeTop + 72,
+              bottom: 12,
+              width: 152,
+              child: _padGroupRail(context),
+            ),
+          // 18 Fold 合盖外屏：机型分组改到右下竖胶囊（一屏 6 个，上滑看其余）
+          if (!isPadLandscape(context) && isFoldOuter(context))
+            Positioned(
+              right: kFoldOuterDockRight,
+              bottom: kFoldOuterDockBottom +
+                  MediaQuery.paddingOf(context).bottom,
+              child: _foldOuterGroupDock(context),
+            ),
+          if (!isPadLandscape(context) && !isFoldOuter(context))
           Positioned(
             left: 20,
             right: 20,
@@ -1228,7 +1278,152 @@ List<String> get _chips {
 
   }
 
+
+  /// pad 横屏：左侧竖排分组（替代底部 GroupBar）
+  Widget _padGroupRail(BuildContext context) {
+    final chips = _chips;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.divider, width: 1),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        children: [
+          for (final g in chips)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                    setState(() => _brand = g);
+                },
+                child: Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: g == _brand
+                        ? AppColors.accent.withValues(alpha: .12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(_groupLabel(g),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight:
+                              g == _brand ? FontWeight.w800 : FontWeight.w500,
+                          color:
+                              g == _brand ? AppColors.accent : AppColors.text)),
+                ),
+              ),
+            ),
+          const SizedBox(height: 4),
+          GestureDetector(
+            onTap: _importTemplate,
+            child: Container(
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.add, color: AppColors.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 18 Fold 合盖外屏：机型分组竖胶囊（贴右下 · 一屏 6 个 · 内部上滑看其余）
+  /// 几何沿用主界面右下 Tab 胶囊：宽 56 / 右 6 / 底 12 / 圆角 28 / 项 46×52 / 间距 2
+  /// 6 项一屏 → 5 + 52×6 + 2×5 + 5 = 332；不要滚动条、不要上划线 / 渐变遮罩
+  Widget _foldOuterGroupDock(BuildContext context) {
+    final chips = _chips;
+    final selected = chips.contains(_brand) ? _brand : (chips.isEmpty ? '' : chips.first);
+    final maxH = MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).top -
+        96 -
+        kFoldOuterDockBottom -
+        MediaQuery.paddingOf(context).bottom;
+    const want = 332.0;
+    final h = maxH < want ? maxH : want;
+    return Container(
+      width: kFoldOuterDockWidth,
+      height: h,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: AppColors.card.withValues(alpha: .94),
+        borderRadius: BorderRadius.circular(kFoldOuterDockWidth / 2),
+        border: Border.all(color: AppColors.divider, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: AppColors.isDark ? .35 : .10),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ListView.separated(
+        padding: EdgeInsets.zero,
+        physics: const ClampingScrollPhysics(),
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 2),
+        itemBuilder: (ctx, i) {
+          final g = chips[i];
+          final on = g == selected;
+          final label = _groupLabel(g);
+          return Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                if (g != _brand) setState(() => _brand = g);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 46,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: on
+                      ? AppColors.accent.withValues(alpha: .14)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      g == '自制'
+                          ? Icons.folder_outlined
+                          : Icons.smartphone_outlined,
+                      size: 18,
+                      color: on ? AppColors.accent : AppColors.textSub,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      style: TextStyle(
+                        fontSize: label.length > 2 ? 8.2 : 9.5,
+                        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                        color: on ? AppColors.accent : AppColors.textSub,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
+
+
 
 /// 自制分组为空时的引导（不提供导入入口，导入统一在「创作」页）
 
