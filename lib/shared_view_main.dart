@@ -11,7 +11,7 @@ import 'services/shared_view.dart';
 import 'services/template_store.dart';
 import 'theme/app_theme.dart';
 import 'widgets/main_shell.dart'
-    show gNavGlass, gNavGlassOpacity, gTplGroups, gTplHidden, gThemeMode, gContentFit;
+    show gTplGroups, gTplHidden, gThemeMode, gContentFit;
 
 /// 金标联盟 SharedView Kit 目标页专用入口。
 ///
@@ -36,9 +36,7 @@ Future<void> sharedViewMain() async {
 Future<void> _initSharedState() async {
   try {
     final settings = await SettingsStore().load();
-    gNavGlass.value = settings.navGlass;
     gContentFit.value = settings.contentFit;
-    gNavGlassOpacity.value = settings.navGlassOpacity;
     gTplGroups.value = settings.tplGroups;
     gTplHidden.value = settings.tplHidden;
     gHomeOrder.value = settings.homeOrder;

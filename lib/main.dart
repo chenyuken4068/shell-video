@@ -28,9 +28,7 @@ Future<void> main() async {
   // ① 先读设置（独立 try：模板库初始化失败也不能让设置回默认）
   try {
     final settings = await SettingsStore().load();
-    gNavGlass.value = settings.navGlass;
     gContentFit.value = settings.contentFit;
-    gNavGlassOpacity.value = settings.navGlassOpacity;
     gTplGroups.value = settings.tplGroups;
     gTplHidden.value = settings.tplHidden;
     gHomeOrder.value = settings.homeOrder;

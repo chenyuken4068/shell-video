@@ -73,6 +73,9 @@ const double kFoldOuterDockWidth = 56;
 const double kFoldOuterDockRight = 6;
 const double kFoldOuterDockBottom = 12;
 
+/// 导出按钮 / 完成态按钮：Ø46 正圆（和控件胶囊的宽度一致）
+const double kFoldOuterDockBtn = 46;
+
 /// 当前页面要给右侧竖胶囊让出的宽度：pad 98 / 外屏 72 / 其他 0
 double dockInset(BuildContext context) {
   if (isPadLandscape(context)) return kPadDockInset;

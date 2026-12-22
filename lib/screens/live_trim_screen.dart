@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../services/composer.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_top_bar.dart';
 
 /// 裁切结果
 class LiveTrimResult {
@@ -234,46 +235,10 @@ class _LiveTrimScreenState extends State<LiveTrimScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      // 顶栏：玻璃返回钮 + 标题（与合成台 / 模板库一致）
-      appBar: AppBar(
-        backgroundColor: AppColors.bg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        leadingWidth: 52,
-        titleSpacing: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.fill,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .85),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Icon(Icons.chevron_left, size: 18, color: AppColors.text),
-            ),
-          ),
-        ),
-        title: const Text(
-          '选帧与裁切',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-        ),
+      // 统一顶栏：高 45、标签居中、左侧玻璃返回钮
+      appBar: GlassTopBar(
+        title: '选帧与裁切',
+        onBack: () => Navigator.pop(context),
       ),
       body: _err != null
           ? Center(

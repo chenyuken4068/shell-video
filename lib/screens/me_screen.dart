@@ -9,6 +9,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import '../widgets/pad_util.dart';
+import '../widgets/glass_top_bar.dart';
 import '../services/device_profile.dart';
 import 'package:flutter/services.dart';
 
@@ -22,10 +23,8 @@ import '../services/composer.dart';
 
 import '../services/template_store.dart';
 
-import '../widgets/glass_preview_tile.dart';
-
 import '../widgets/main_shell.dart'
-    show gTplGroups, gContentFit, gTplHidden, gTab, gNavGlass, gNavGlassOpacity, gThemeMode;
+    show gTplGroups, gContentFit, gTplHidden, gTab, gThemeMode;
 
 import 'tpl_library_screen.dart';
 
@@ -1270,57 +1269,17 @@ class _HomeSortSheetState extends State<_HomeSortSheet> {
 // 设计语言：柔光玻璃卡片 + Material 线性图标 + 主色 #2F6BFF（与全 App 一致）
 // ══════════════════════════════════════════════════════════════
 
-/// 二级/三级页共用的玻璃顶栏（同模板库：40px 圆返回钮 + 22px w800 标题）
+/// 二级/三级页共用顶栏：全局统一 GlassTopBar（高 45、标签居中、Ø40 玻璃返回钮）
 class _SettingsHeader extends StatelessWidget {
   final String title;
   const _SettingsHeader({required this.title});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Container(
-        height: 56,
-        padding: const EdgeInsets.only(left: 12, right: 14),
-        child: Row(
-          children: [
-            GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.fill,
-                  shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: .85),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-                ),
-                child: Icon(Icons.chevron_left,
-                    size: 22, color: AppColors.text),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
-        ),
-      ),
+    // 顶栏高 45、标题居中、左侧玻璃返回钮、渐变模糊到栏底为 0
+    return GlassTopBar(
+      title: title,
+      onBack: () => Navigator.pop(context),
     );
   }
 }
@@ -1342,8 +1301,6 @@ class _SettingsScreenState extends State<_SettingsScreen> {
     bool? autoSaveBg,
     bool? bootAnim,
     String? themeMode,
-    String? navGlass,
-    double? navGlassOpacity,
   }) =>
       AppSettings(
         background: _s.background,
@@ -1353,8 +1310,6 @@ class _SettingsScreenState extends State<_SettingsScreen> {
         autoSaveBg: autoSaveBg ?? _s.autoSaveBg,
         autoPickBg: autoPickBg ?? _s.autoPickBg,
         bootAnim: bootAnim ?? _s.bootAnim,
-        navGlass: navGlass ?? _s.navGlass,
-        navGlassOpacity: navGlassOpacity ?? _s.navGlassOpacity,
         themeMode: themeMode ?? _s.themeMode,
         updateSource: _s.updateSource,
         tplGroups: _s.tplGroups,
@@ -1381,35 +1336,10 @@ class _SettingsScreenState extends State<_SettingsScreen> {
       autoPickBg: _s.autoPickBg,
       bootAnim: _s.bootAnim,
       themeMode: _s.themeMode,
-      navGlass: _s.navGlass,
-      navGlassOpacity: _s.navGlassOpacity,
     );
     await SettingsStore().save(_s);
     gAutoPickBg.value = _s.autoPickBg;
     gThemeMode.value = AppTheme.parse(_s.themeMode);
-    gNavGlass.value = _s.navGlass;
-    gNavGlassOpacity.value = _s.navGlassOpacity;
-  }
-
-  Future<void> _pickNavGlass() async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _NavGlassPage(
-          initialGlass: _s.navGlass,
-          initialOpacity: _s.navGlassOpacity,
-          onChanged: (glass, opacity) async {
-            if (mounted) {
-              setState(() => _s = _copy(
-                    navGlass: glass,
-                    navGlassOpacity: opacity,
-                  ));
-            }
-            await _save();
-          },
-        ),
-      ),
-    );
   }
 
   Future<void> _pickThemeMode() async {
@@ -1478,8 +1408,6 @@ class _SettingsScreenState extends State<_SettingsScreen> {
                       await _save();
                     },
                   ),
-                  _row(Icons.blur_on_outlined, '底栏玻璃效果', _s.navGlassLabel,
-                      _pickNavGlass),
                   _row(Icons.brightness_6_outlined, '背景模式', _s.themeModeLabel,
                       _pickThemeMode),
                 ]),
@@ -1694,148 +1622,6 @@ class _ThemeModePageState extends State<_ThemeModePage> {
   }
 }
 
-/// 三级页：底栏玻璃效果（柔光玻璃 / 液态玻璃 + 通透度 + 玻璃参考块）
-class _NavGlassPage extends StatefulWidget {
-  final String initialGlass;
-  final double initialOpacity;
-  final Future<void> Function(String glass, double opacity) onChanged;
-  const _NavGlassPage({
-    required this.initialGlass,
-    required this.initialOpacity,
-    required this.onChanged,
-  });
-
-  @override
-  State<_NavGlassPage> createState() => _NavGlassPageState();
-}
-
-class _NavGlassPageState extends State<_NavGlassPage> {
-  late String _glass = widget.initialGlass;
-  late double _opacity = widget.initialOpacity;
-  static const double _min = 0.02, _max = 0.30;
-
-  void _emit() {
-    gNavGlass.value = _glass;
-    gNavGlassOpacity.value = _opacity;
-    widget.onChanged(_glass, _opacity);
-  }
-
-  Widget _seg(String label, bool selected, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 42,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.accent : const Color(0xFFF2F4F8),
-            borderRadius: BorderRadius.circular(21),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? Colors.white : AppColors.text,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final liquid = _glass == 'liquid';
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          const _SettingsHeader(title: '底栏玻璃效果'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: glassCardGradient(),
-                    border: Border.all(color: glassCardBorder(), width: 1.5),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        _seg('柔光玻璃', !liquid, () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _glass = 'matte');
-                          _emit();
-                        }),
-                        const SizedBox(width: 10),
-                        _seg('液态玻璃', liquid, () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _glass = 'liquid');
-                          _emit();
-                        }),
-                      ]),
-                      if (liquid) ...[
-                        const SizedBox(height: 18),
-                        const Text('通透度',
-                            style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600)),
-                        SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 3,
-                            activeTrackColor: AppColors.accent,
-                            inactiveTrackColor: AppColors.divider,
-                            thumbColor: Colors.white,
-                            overlayShape: const RoundSliderOverlayShape(
-                                overlayRadius: 14),
-                            thumbShape: const RoundSliderThumbShape(
-                                enabledThumbRadius: 9, elevation: 2),
-                          ),
-                          child: Slider(
-                            value: _opacity.clamp(_min, _max),
-                            min: _min,
-                            max: _max,
-                            onChanged: (v) {
-                              setState(() => _opacity = v);
-                              gNavGlassOpacity.value = v;
-                            },
-                            onChangeEnd: (_) => _emit(),
-                          ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('通透',
-                                style: TextStyle(
-                                    fontSize: 11.5, color: AppColors.textSub)),
-                            Text('实',
-                                style: TextStyle(
-                                    fontSize: 11.5, color: AppColors.textSub)),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        GlassPreviewTile(opacity: _opacity),
-                      ] else ...[
-                        const SizedBox(height: 12),
-                        Text('纯白着色 + 模糊 + 外圈高光描边',
-                            style: TextStyle(
-                                fontSize: 11.5, color: AppColors.textSub)),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// 三级页：导出默认设置（原弹卡内容）
 class _ExportSettingsPage extends StatelessWidget {

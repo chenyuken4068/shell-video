@@ -28,11 +28,13 @@ import '../services/app_log.dart';
 import '../services/hd_templates.dart';
 
 import '../services/longshot_composer.dart';
+import '../services/image_utils.dart';
 import '../services/motion_photo_exporter.dart';
 
 import '../services/motion_probe.dart';
 import '../services/export_store.dart';
 import '../services/video_info.dart';
+import '../widgets/glass_top_bar.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/screen_hole_clipper.dart';
 import '../widgets/main_shell.dart' show gContentFit;
@@ -119,6 +121,14 @@ class _ComposeScreenState extends State<ComposeScreen>
   ShellTemplate? _rotTemplate; // 当前配色旋转后的横屏模板缓存
   Future<ShellTemplate>? _rotFuture; // 当前配色的旋转任务（并发复用）
   int _rotationGeneration = 0;
+  /// 原生横版模板（小米 18 Fold 内屏 900×640 / 屏 769×544）：
+  /// 壳图天生就是横的 → 默认横屏；竖版基准 = 横版壳图顺时针 90°。
+  /// 不能沿用普通模板「竖版逆时针转 90° 得横屏」的方向，否则横屏照片会被转成竖的。
+  bool _wideNative = false;
+  /// 原生横版模板的横版壳图（当前配色，导出直接用原图，不再二次旋转）
+  ShellTemplate? _wideLandscape;
+  /// 竖版基准还在生成：首帧先不画壳，避免方向画反
+  bool _wideBasePending = false;
   bool _composing = false;
   double _progress = 0;
   String _progressText = '';
@@ -138,10 +148,17 @@ class _ComposeScreenState extends State<ComposeScreen>
     super.initState();
     _activeTemplate = widget.template;
     _portraitTemplate = widget.template;
+    // 原生横版壳图（内屏）：默认横屏，竖版基准异步生成（横版原图直接横屏用）
+    _wideNative = widget.template.isWideNative;
+    if (_wideNative) {
+      _landscape = true;
+      _wideLandscape = widget.template;
+      _wideBasePending = true;
+    }
     _initColors();
     gContentFit.addListener(_onContentFitChanged);
     _orientCtrl = AnimationController(
-        vsync: this, duration: _orientAnim, value: 0)
+        vsync: this, duration: _orientAnim, value: _landscape ? 1 : 0)
       ..addStatusListener((_) {
         // 动画结束时重建一次：把“旋转中的壳图”换成已合成的预览图
         if (mounted) setState(() {});
@@ -169,7 +186,33 @@ class _ComposeScreenState extends State<ComposeScreen>
     }
     // 不再进入页面就预旋转壳图：高清模板可达 25MP，后台旋转会瞬间吃满内存，
     // 手机直接卡死/闪退。改为切横屏时按需旋转（见 _switchOrient）。
+    if (_wideNative) _initWideBase();
     _loadBgPreset();
+  }
+
+  /// 原生横版壳图 → 竖版基准（逆时针 90°：横→竖时壳图是逆时针转的）。
+  /// 壳图本身很小（内屏 900×640），只在进入页面 / 切配色时做一次。
+  /// 转完清掉 rotatedCcw：这份是「竖屏母版」，不再是旋转产物，
+  /// 圆角/画布都按普通竖版模板处理。
+  Future<ShellTemplate> _wideBaseOf(ShellTemplate t) async {
+    final rotated = await _rotateCase(t);
+    return rotated.copyWith(rotatedCcw: false);
+  }
+
+  Future<void> _initWideBase() async {
+    try {
+      final src = _wideLandscape ?? widget.template;
+      final base = await _wideBaseOf(src);
+      if (!mounted) return;
+      setState(() {
+        _portraitTemplate = base;
+        _activeTemplate = src;
+        _wideBasePending = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _wideBasePending = false);
+      AppLog.i('内屏竖版基准生成失败: $e');
+    }
   }
 
   /// 自动留存模板背景：透明模板上次保存的背景（色值/背景图/缩放偏移）
@@ -281,7 +324,14 @@ class _ComposeScreenState extends State<ComposeScreen>
     // 实时预览：切方向只要翻开关 + 起动画，画面立即跟着转（不用等合成）
     setState(() => _landscape = land);
     // 0 = 竖屏、1 = 横屏：竖→横逆时针 90°，横→竖顺时针 90°（同一进度反向播放）
+    // 原生横版（内屏）方向相反：横→竖逆时针 90°（用户指定的转法）
     _orientCtrl.animateTo(land ? 1 : 0, duration: _orientAnim, curve: _orientCurve);
+    // 原生横版模板（内屏）两端都已有现成壳图，不需要旋转
+    if (_wideNative) {
+      setState(() => _activeTemplate =
+          land ? (_wideLandscape ?? widget.template) : _portraitTemplate);
+      return;
+    }
     try {
       final generation = _rotationGeneration;
       final t = await _rotatedFor(land);
@@ -299,6 +349,15 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// 旋转改为按需执行后，切换方向后立刻点导出时这里会等待同一旋转任务完成，
   /// 避免误用竖版模板导出横屏内容。
   Future<void> _prepareExportTemplate() async {
+    // 原生横版（内屏）：横屏直接用横版原图、竖屏用逆时针基准，两端都已现成
+    if (_wideNative) {
+      final t =
+          _landscape ? (_wideLandscape ?? widget.template) : _portraitTemplate;
+      if (mounted && _activeTemplate.casePath != t.casePath) {
+        setState(() => _activeTemplate = t);
+      }
+      return;
+    }
     try {
       final t = await _rotatedFor(_landscape);
       if (!mounted) return;
@@ -399,76 +458,14 @@ class _ComposeScreenState extends State<ComposeScreen>
     final sideInset = outer ? kFoldOuterDockInset : 14.0;
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        centerTitle: false,
-        // 玻璃返回钮（与模板库完全一致：左 12、40 圆、白边、轻阴影、与标题间距 8）
-        leadingWidth: 60,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Center(
-            child: GestureDetector(
-              // 用 maybePop：普通 push 时正常返回；作为一镜到底目标页（根路由）时交由 PopScope 触发原生 finish
-              onTap: () => Navigator.maybePop(context),
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.fill,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .85),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .06),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Icon(Icons.chevron_left,
-                    size: 22, color: AppColors.text),
-              ),
-            ),
-          ),
-        ),
-        // 玻璃顶栏：上实下虚（同模板库）
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.bg.withValues(alpha: .98),
-                    AppColors.bg.withValues(alpha: .92),
-                    AppColors.bg.withValues(alpha: .55),
-                    AppColors.bg.withValues(alpha: 0),
-                  ],
-                  stops: const [0.0, 0.62, 0.88, 1.0],
-                ),
-              ),
-              child: const SizedBox.expand(),
-            ),
-          ),
-        ),
-        title: Text(
-          widget.mode == ComposeMode.live
-              ? '实况创作'
-              : widget.imageMode
-                  ? '图片创作'
-                  : '视频创作',
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-        ),
+      // 统一顶栏：高 45、标题居中、左侧玻璃返回钮；渐变模糊向下延伸 20px 渐隐（只影响视觉）
+      appBar: GlassTopBar(
+        title: widget.mode == ComposeMode.live
+            ? '实况创作'
+            : widget.imageMode
+                ? '图片创作'
+                : '视频创作',
+        onBack: () => Navigator.maybePop(context),
       ),
       body: Stack(
         children: [
@@ -693,7 +690,8 @@ class _ComposeScreenState extends State<ComposeScreen>
     );
   }
 
-  /// 控件胶囊内的一枚按钮（46×52，圆角 26）：选中淡蓝底 + accent 字
+  /// 控件胶囊内的一枚按钮：点按区 46×52，选中态是 Ø46 正圆淡蓝底 + accent 字
+  /// （原来是 46×52 圆角 26 的填充，比宽高 6dp，选中后看着像竖椭圆）
   Widget _foldOuterCtrlBtn({
     required IconData icon,
     required String label,
@@ -704,25 +702,35 @@ class _ComposeScreenState extends State<ComposeScreen>
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+      child: SizedBox(
         width: 46,
         height: 52,
-        decoration: BoxDecoration(
-          color: on ? AppColors.accent.withValues(alpha: .14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(26),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            Icon(icon,
-                size: 18, color: on ? AppColors.accent : dim),
-            const SizedBox(height: 2),
-            Text(label,
-                style: TextStyle(
-                    fontSize: label.length > 2 ? 8.5 : 9.5,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                    color: on ? AppColors.accent : dim)),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: kFoldOuterDockBtn,
+              height: kFoldOuterDockBtn,
+              decoration: BoxDecoration(
+                color: on
+                    ? AppColors.accent.withValues(alpha: .14)
+                    : Colors.transparent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: on ? AppColors.accent : dim),
+                const SizedBox(height: 2),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: label.length > 2 ? 8.5 : 9.5,
+                        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                        color: on ? AppColors.accent : dim)),
+              ],
+            ),
           ],
         ),
       ),
@@ -999,6 +1007,18 @@ class _ComposeScreenState extends State<ComposeScreen>
       );
 
   Widget _buildPreviewCardBody() {
+    // 原生横版（内屏）：竖版基准还在顺时针 90°，这期间先不画壳，
+    // 否则会拿横版壳图按「逆时针旋转」画成上下颠倒（几百毫秒的错帧）
+    if (_wideNative && _wideBasePending) {
+      return Container(
+        constraints: const BoxConstraints.tightFor(width: 180, height: 180),
+        decoration: BoxDecoration(
+          gradient: glassCardGradient(),
+          border: Border.all(color: glassCardBorder(), width: 1.5),
+          borderRadius: BorderRadius.circular(18),
+        ),
+      );
+    }
     // ⚠️ 预览几何必须用【竖版未旋转】模板：
     //    _activeTemplate 在横屏时是「预旋转过的横版模板」（_rotateCase），
     //    预览外层还会用 Transform.rotate(angle) 再转一次 → 两次叠加 = 180° ✗
@@ -1008,7 +1028,11 @@ class _ComposeScreenState extends State<ComposeScreen>
     // 与 Composer 导出时拿到的旋转模板完全一致。
     // 不能假设「横屏画布 = 竖屏画布宽高互换」：shellPad 分别按 screenW / screenH
     // 取整（如 700→42、1500→90），两者并不相等，按互换算会整体偏位/偏小。
-    final rotT = t0.rotatedCounterClockwise(t0.casePath);
+    // 原生横版（内屏）方向相反：竖版基准是「横版壳图逆时针 90°」，
+    // 横屏 = 基准顺时针 90° 转回来（这样横→竖是逆时针 90°，用户能看到的方向）。
+    final rotT = _wideNative
+        ? t0.rotatedClockwise(t0.casePath)
+        : t0.rotatedCounterClockwise(t0.casePath);
     // 画布比例动画：从 _ratioFrom 连续插值到 _ratioTo（同一个画布 ✓）
     // 插值结果直接喂给 _canvasFor → 画布尺寸/宽高比/内容定位每一帧都来自同一套
     // 几何（竖屏、横屏都连续；不再出现「动画完再切到整数画布」的跳变），
@@ -1063,7 +1087,10 @@ class _ComposeScreenState extends State<ComposeScreen>
               final rCase = t0.caseWidth / t0.caseHeight;
               final fitH = math.min(boxW / rCase, boxH);
               final fitW = fitH * rCase;
-              final angle = -math.pi / 2 * p;
+              // 普通模板：0→1 逆时针 90°（横→竖顺时针）；
+              // 原生横版（内屏）：0=逆时针竖版基准 → 1 顺时针 90° 回横屏，
+              // 所以横→竖是逆时针 90°（只有内屏这样转）
+              final angle = (_wideNative ? math.pi / 2 : -math.pi / 2) * p;
               final ca = math.cos(angle).abs();
               final sa = math.sin(angle).abs();
               // 2) 中间角度外接矩形可能溢出，收拢系数 ≤1（两端恒为 1，不跳变）
@@ -1172,9 +1199,11 @@ class _ComposeScreenState extends State<ComposeScreen>
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: _buildCaseImage(
-                              _colorPaths[_colorSelId] ??
-                                  widget.template.casePath),
+                          child: _buildCaseImage(_wideNative
+                              // 原生横版：竖屏用的是顺时针 90° 基准，不是原图
+                              ? t0.casePath
+                              : (_colorPaths[_colorSelId] ??
+                                  widget.template.casePath)),
                         ),
                         if (_showGuide)
                           Positioned.fill(
@@ -1213,12 +1242,15 @@ class _ComposeScreenState extends State<ComposeScreen>
                     width: rotT.caseWidth * pvR,
                     height: rotT.caseHeight * pvR,
                     child: RotatedBox(
-                      quarterTurns: 3,
+                      quarterTurns: _wideNative ? 1 : 3,
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: _buildCaseImage(
-                                _colorPaths[_colorSelId] ?? t0.casePath),
+                            child: _buildCaseImage(_wideNative
+                                // 原生横版：p=1 要显示的是「竖版基准逆时针 90°」，
+                                // 即壳图原样；直接用基准文件，不能再用原始横版图
+                                ? t0.casePath
+                                : (_colorPaths[_colorSelId] ?? t0.casePath)),
                           ),
                           if (_showGuide)
                             Positioned.fill(
@@ -1278,8 +1310,10 @@ class _ComposeScreenState extends State<ComposeScreen>
                               child: Stack(
                                 children: [
                                   Positioned.fill(
-                                    child: _buildCaseImage(
-                    _colorPaths[_colorSelId] ?? widget.template.casePath),
+                                    child: _buildCaseImage(_wideNative
+                                        ? t0.casePath
+                                        : (_colorPaths[_colorSelId] ??
+                                            widget.template.casePath)),
                                   ),
                                   if (_showGuide)
                                     Positioned.fill(
@@ -1402,10 +1436,31 @@ class _ComposeScreenState extends State<ComposeScreen>
   Future<Uint8List>? _longFuture;
   String _longKey = '';
 
+  /// 长截图模式用的壳模板：强制竖版、跟随当前配色
+  /// （旧逻辑用 widget.template → 换色后仍是默认色；内屏原生横版模板在竖版基准生成前也会拿到横版壳）
+  ShellTemplate get _longTemplate =>
+      _landscape ? _portraitTemplate : _activeTemplate;
+
+  /// 进入「长截图」模式（手动切换，或选到长截图素材时自动进入）：
+  /// 内容按屏幕孔宽等比、壳中段拉长，整张长图完整展示不变形；
+  /// 与「画面合成」设置（等比裁切 / 拉伸贴合）无关。
+  void _enterLongMode({bool notify = false}) {
+    if (_longMode) return;
+    setState(() {
+      _longMode = true;
+      _ratio = 0.8;
+      _shellDx = 0;
+      _shellDy = 0;
+    });
+    _switchOrient(false);
+    if (notify) _toast('检测到长截图，已自动切换到「长截图」模式');
+  }
+
   /// 生成长截图（按内容/背景/镜像开关变化重新生成）
   Future<Uint8List> _longBytes() {
     final key = [
       _imagePath ?? '',
+      _longTemplate.casePath,
       bgImagePath ?? '',
       bgFromContent ? (bgContentPath ?? '') : '',
       _bgMirror.toString(),
@@ -1420,7 +1475,7 @@ class _ComposeScreenState extends State<ComposeScreen>
     if (_longFuture == null || key != _longKey) {
       _longKey = key;
       _longFuture = LongshotComposer.compose(
-        template: widget.template,
+        template: _longTemplate,
         contentPath: _imagePath!,
         bgImagePath: _effectiveBgImagePath,
         bgColor: _effectiveBgColor.toARGB32(),
@@ -1499,6 +1554,8 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// 导出长截图（PNG）
   Future<void> _exportLong() async {
     if (_imagePath == null) return;
+    await _prepareExportTemplate();
+    if (!mounted) return;
     await ensureAmbientBackground();
     if (!mounted) return;
     setState(() {
@@ -1507,7 +1564,7 @@ class _ComposeScreenState extends State<ComposeScreen>
     });
     try {
       final bytes = await LongshotComposer.compose(
-        template: widget.template,
+        template: _longTemplate,
         contentPath: _imagePath!,
         bgImagePath: _effectiveBgImagePath,
         bgColor: _effectiveBgColor.toARGB32(),
@@ -1614,17 +1671,33 @@ class _ComposeScreenState extends State<ComposeScreen>
       final resolved = selected;
 
       // 先完成旋转再提交状态，避免横屏切换期间预览/导出用到旧配色。
-      final rotated = _landscape ? await _rotateCase(resolved) : null;
+      // 原生横版（内屏）：竖版基准 = 壳图逆时针 90°，横版就是壳图原样；
+      // 普通模板：竖版就是壳图原样，横版是逆时针 90°。
+      final wide = resolved.isWideNative;
+      final wideBase = wide ? await _wideBaseOf(resolved) : null;
+      final land = wide
+          ? resolved
+          : (_landscape ? await _rotateCase(resolved) : null);
       if (!mounted) return;
       _rotationGeneration++;
-      AppLog.i('切色 ${v.name} tplId=${v.templateId} path=${resolved.casePath}');
+      // 从普通机身切到内屏（或反过来）时，默认方向跟着壳图形状走：
+      // 内屏壳图天生横版 → 默认横屏
+      final wasWide = _wideNative;
+      if (wide && !wasWide) _landscape = true;
+      AppLog.i('切色 ${v.name} tplId=${v.templateId} path=${resolved.casePath} '
+          'wide=$wide land=$_landscape');
       setState(() {
         _colorSelId = v.templateId;
-        _portraitTemplate = resolved;
-        _rotTemplate = rotated;
+        _wideNative = wide;
+        _wideLandscape = wide ? resolved : null;
+        _portraitTemplate = wide ? (wideBase ?? resolved) : resolved;
+        _rotTemplate = wide ? null : land;
         _rotFuture = null;
-        _activeTemplate = rotated ?? resolved;
+        _activeTemplate = _landscape
+            ? (land ?? wideBase ?? resolved)
+            : (wideBase ?? resolved);
       });
+      _orientCtrl.value = _landscape ? 1 : 0;
     } catch (e) {
       _toast('颜色切换失败: $e');
     }
@@ -1787,15 +1860,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         }),
         const SizedBox(width: 10),
         seg('长截图', _longMode, () {
-          if (!_longMode) {
-            setState(() {
-              _longMode = true;
-              _ratio = 0.8;
-              _shellDx = 0;
-              _shellDy = 0;
-            });
-            _switchOrient(false);
-          }
+          _enterLongMode();
         }),
       ],
     );
@@ -2300,31 +2365,32 @@ class _ComposeScreenState extends State<ComposeScreen>
             onTap: canExport ? (isImg ? _exportImage : _exportVideo) : null,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 46,
-              height: 82,
+              width: kFoldOuterDockBtn,
+              height: kFoldOuterDockBtn,
               decoration: BoxDecoration(
                 color: _composing
                     ? const Color(0xFFEAF3EA)
                     : (canExport ? AppColors.accent : const Color(0xFFDDE2EA)),
-                borderRadius: BorderRadius.circular(23),
+                // 正圆（Ø46、圆角 23），和「比例」那枚控件的圆一样大
+                shape: BoxShape.circle,
               ),
               child: _composing
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         SizedBox(
-                          width: 18,
-                          height: 18,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
                             color: const Color(0xFF34C759),
                             value: _progress.clamp(0.0, 1.0),
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 3),
                         Text('$pct%',
                             style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
                                 color: Color(0xFF1E7B38))),
                       ],
@@ -2333,18 +2399,18 @@ class _ComposeScreenState extends State<ComposeScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(icon,
-                            size: 18,
+                            size: 17,
                             color: canExport ? Colors.white : AppColors.textFaint),
-                        const SizedBox(height: 4),
-                        for (final ch in (isImg ? '导图' : '导出').split(''))
-                          Text(ch,
-                              style: TextStyle(
-                                  fontSize: 10.5,
-                                  height: 1.25,
-                                  fontWeight: FontWeight.w800,
-                                  color: canExport
-                                      ? Colors.white
-                                      : AppColors.textFaint)),
+                        const SizedBox(height: 2),
+                        Text(isImg ? '导图' : '导出',
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 10,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
+                                color: canExport
+                                    ? Colors.white
+                                    : AppColors.textFaint)),
                       ],
                     ),
             ),
@@ -2352,32 +2418,34 @@ class _ComposeScreenState extends State<ComposeScreen>
           if (_done) ...[
             Container(
               height: 1,
-              margin: const EdgeInsets.symmetric(vertical: 5),
+              margin: const EdgeInsets.symmetric(vertical: 4),
               color: AppColors.divider,
             ),
-            _dockMini(Icons.download_outlined, '存', () => _saveToAlbum()),
-            const SizedBox(height: 4),
-            _dockMini(Icons.ios_share, '享',
-                () => _shareFile(_donePath!, '已生成')),
-            const SizedBox(height: 4),
+            _dockMini(Icons.download_outlined, '保存', () => _saveToAlbum()),
+            const SizedBox(height: 3),
+            _dockMini(Icons.ios_share, '分享',
+                () => _shareFile(_donePath!)),
+            const SizedBox(height: 3),
             _dockMini(
-                Icons.photo_library_outlined, '库', _openExportedPreview),
+                Icons.photo_library_outlined, '图库', _openExportedPreview),
           ],
         ],
       ),
     );
   }
 
+  /// 完成态三枚小按钮（保存/分享/图库）：Ø46 正圆，与导出按钮同一尺寸
+  /// 图标 + 两字标签（原来只有 1 个字、只有 9.5 号，外屏上很容易看成没显示）
   Widget _dockMini(IconData icon, String label, VoidCallback onTap) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        width: 46,
-        height: 44,
+        width: kFoldOuterDockBtn,
+        height: kFoldOuterDockBtn,
         decoration: BoxDecoration(
           color: AppColors.accent.withValues(alpha: .10),
-          borderRadius: BorderRadius.circular(23),
+          shape: BoxShape.circle,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2385,8 +2453,10 @@ class _ComposeScreenState extends State<ComposeScreen>
             Icon(icon, size: 15, color: AppColors.accent),
             const SizedBox(height: 1),
             Text(label,
+                maxLines: 1,
                 style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 9,
+                    height: 1.1,
                     fontWeight: FontWeight.w700,
                     color: AppColors.accent)),
           ],
@@ -2539,7 +2609,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _CircleBtn(
           icon: Icons.ios_share,
           label: '分享',
-          onTap: () => _shareFile(_donePath!, '已生成'),
+          onTap: () => _shareFile(_donePath!),
         ),
         const SizedBox(width: 8),
         _CircleBtn(
@@ -2768,12 +2838,29 @@ class _ComposeScreenState extends State<ComposeScreen>
       if (result == null || result.files.isEmpty) return;
       final path = result.files.single.path;
       if (path == null) return;
+      // 长截图素材自动切换「长截图」模式：
+      // 图片模式下等比裁切只截中段、拉伸贴合会把整张长图压扁进屏幕孔；
+      // 自动切到长截图模式后，两种画面合成设置都得到完整、不变形的带壳长图。
+      var autoLong = false;
+      if (!_longMode) {
+        try {
+          final (iw, ih) = await imageSize(path);
+          autoLong = LongshotComposer.isLongShot(
+            iw,
+            ih,
+            screenW: _portraitTemplate.screenW,
+            screenH: _portraitTemplate.screenH,
+          );
+        } catch (_) {/* 读不到尺寸按普通图片处理 */}
+      }
+      if (!mounted) return;
       setState(() {
         _imagePath = path;
         _thumbPath = null;
         _done = false;
         _donePath = null;
       });
+      if (autoLong) _enterLongMode(notify: true);
     } catch (e) {
       _toast('读取图片失败: $e');
     }
@@ -3278,11 +3365,32 @@ class _ComposeScreenState extends State<ComposeScreen>
     }
   }
 
-  Future<void> _shareFile(String path, String msg) async {
+  /// 系统分享：先把文件复制到 App 缓存目录再分享。
+  /// 导出文件在 documents 目录，部分机型 FileProvider 只覆盖 cache，
+  /// 直接分享会抛异常（旧实现 catch 后只弹「已生成」，看起来就是"分享没反应"）。
+  /// 失败时把真实原因弹出来，方便定位。
+  Future<void> _shareFile(String path) async {
+    final src = File(path);
+    if (!src.existsSync()) {
+      _toast('文件不存在，请重新导出');
+      return;
+    }
     try {
-      await SharePlus.instance.share(ShareParams(files: [XFile(path)]));
-    } catch (_) {
-      _toast(msg);
+      final tmp = await getTemporaryDirectory();
+      final lower = path.toLowerCase();
+      final isVideo = lower.endsWith('.mp4') || lower.endsWith('.mov');
+      final copy = File(p.join(tmp.path, 'share_${p.basename(path)}'));
+      if (!copy.existsSync() || copy.lengthSync() != src.lengthSync()) {
+        await src.copy(copy.path);
+      }
+      final res = await SharePlus.instance.share(ShareParams(
+        files: [XFile(copy.path, mimeType: isVideo ? 'video/mp4' : 'image/png')],
+      ));
+      if (res.status == ShareResultStatus.unavailable && mounted) {
+        _toast('当前没有可分享的应用');
+      }
+    } catch (e) {
+      _toast('分享失败：$e');
     }
   }
 

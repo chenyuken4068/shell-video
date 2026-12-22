@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_liquid_glass_kit/flutter_liquid_glass_kit.dart';
 
 import '../theme/app_theme.dart';
-import 'main_shell.dart' show gNavGlassOpacity;
+import 'main_shell.dart' show kNavGlassOpacity;
 
 /// 全 App 统一的「柔光玻璃」容器 —— 与主界面底部悬浮栏**同一个方法**：
 ///
@@ -46,8 +46,8 @@ class AppGlass extends StatelessWidget {
         ? LiquidGlassSettings.matteDark
         : LiquidGlassSettings.matteLight;
     return base.copyWith(
-      tintOpacity: 0.03 + gNavGlassOpacity.value * 0.85,
-      blurSigma: 8 + gNavGlassOpacity.value * 45,
+      tintOpacity: 0.03 + kNavGlassOpacity * 0.85,
+      blurSigma: 8 + kNavGlassOpacity * 45,
       borderOpacity: 0.55,
       borderWidth: 1.5,
     );

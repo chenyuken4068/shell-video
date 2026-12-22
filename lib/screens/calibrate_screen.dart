@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import '../models/shell_template.dart';
 import '../services/template_store.dart';
 import '../widgets/calibrate_view.dart';
+import '../widgets/glass_top_bar.dart';
 import 'package:image/image.dart' as img;
 
 /// 导入新壳图并标定屏幕区域
@@ -752,15 +753,10 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          widget.existing != null ? '编辑模板' : '导入并标定',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
+      // 统一顶栏：高 45、标签居中、左侧玻璃返回钮
+      appBar: GlassTopBar(
+        title: widget.existing != null ? '编辑模板' : '导入并标定',
+        onBack: () => Navigator.maybePop(context),
       ),
       body: Stack(
         children: [

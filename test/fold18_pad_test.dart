@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
+import 'package:shell_video_app/services/case_rotator.dart';
 import 'package:shell_video_app/services/corner_mask.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shell_video_app/models/shell_template.dart';
@@ -299,11 +300,19 @@ void main() {
     // 选图是直接动作：不写 _outerTab
     expect(compose.contains('onTap: _composing ? null : (img ? _pickImage : _pickVideo)'),
         isTrue);
-    // 导出胶囊保留（46×82 主块 + 完成态 存/享/库）
-    expect(compose.contains("height: 82,"), isTrue);
-    expect(compose.contains("'存'"), isTrue);
-    expect(compose.contains("'享'"), isTrue);
-    expect(compose.contains("'库'"), isTrue);
+    // 导出按钮是正圆（Ø46），与控件胶囊同宽，不再是竖椭圆
+    expect(compose.contains('width: kFoldOuterDockBtn,'), isTrue);
+    expect(compose.contains('height: kFoldOuterDockBtn,'), isTrue);
+    // 控件按钮的选中态也是正圆（点按区仍是 46×52，但填充是 Ø46 circle）
+    expect(compose.contains('borderRadius: BorderRadius.circular(26)'), isFalse);
+    // 合成台顶栏 45（返回钮/标题在 45 内垂直居中，标题水平居中）：已统一为 GlassTopBar
+    expect(compose.contains('appBar: GlassTopBar('), isTrue);
+    expect(compose.contains('appBar: AppBar('), isFalse);
+    expect(compose.contains('shape: BoxShape.circle,'), isTrue);
+    expect(compose.contains('height: 82,'), isFalse);
+    expect(compose.contains("'保存'"), isTrue);
+    expect(compose.contains("'分享'"), isTrue);
+    expect(compose.contains("'图库'"), isTrue);
     // 模板库：外屏分组竖胶囊 6 项一屏（332），底栏 GroupBar 仅手机
     final tpl = _read('lib/screens/tpl_library_screen.dart');
     expect(tpl.contains('Widget _foldOuterGroupDock('), isTrue);
@@ -318,6 +327,128 @@ void main() {
     expect(me.contains('topCount: isFold ? 6 : null'), isTrue);
     expect(me.contains('DeviceProfile.isXiaomi18Fold'), isTrue);
     expect(me.contains('前 \$topCount 个'), isTrue);
+  });
+
+  test('18 Fold 内屏（原生横版壳图）：顺时针基准 + 默认横屏 + 横屏照片不再被转竖', () {
+    // 内屏标定：壳 900×640，屏 67,48 769×544 r42（宽 > 高 = 原生横版）
+    const inner = ShellTemplate(
+      id: 'builtin_xiaomi_18fold_inner_c1',
+      name: '西野红内屏',
+      casePath: 'inner.png',
+      caseWidth: 900,
+      caseHeight: 640,
+      screenX: 67,
+      screenY: 48,
+      screenW: 769,
+      screenH: 544,
+      cornerR: 42,
+      cornerR2: 42,
+    );
+    expect(inner.isWideNative, isTrue);
+    // 普通竖版机身不是原生横版
+    const phone = ShellTemplate(
+      id: 'p',
+      name: 'p',
+      casePath: 'p.png',
+      caseWidth: 4394,
+      caseHeight: 5850,
+      screenX: 441,
+      screenY: 277,
+      screenW: 3566,
+      screenH: 5294,
+      cornerR: 78,
+      cornerR2: 463,
+    );
+    expect(phone.isWideNative, isFalse);
+
+    // 逆时针 90°：竖版基准 640×900，屏 x=48（=旧 y）、y=64（=900−67−769）、544×769
+    // 为什么是逆时针：横→竖时用户要求壳图逆时针转 90°
+    final base = inner.rotatedCounterClockwise('base.png');
+    expect(base.caseWidth, 640);
+    expect(base.caseHeight, 900);
+    expect(base.screenX, 48);
+    expect(base.screenY, 64);
+    expect(base.screenW, 544);
+    expect(base.screenH, 769);
+    expect(base.isWideNative, isFalse);
+
+    // 两段旋转互为逆变换（基准再顺时针转回 = 原内屏标定）
+    final back = base.rotatedClockwise('back.png');
+    expect(back.caseWidth, 900);
+    expect(back.caseHeight, 640);
+    expect(back.screenX, 67);
+    expect(back.screenY, 48);
+    expect(back.screenW, 769);
+    expect(back.screenH, 544);
+
+    // 源码层面：内屏走单独方向逻辑，不再让横屏照片被转成竖的
+    final compose = _read('lib/screens/compose_screen.dart');
+    expect(compose.contains('bool _wideNative = false;'), isTrue);
+    expect(compose.contains('if (_wideNative) _initWideBase();'), isTrue);
+    // 竖版基准 = 壳图逆时针 90°（_rotateCase 就是逆时针）+ 清掉 rotatedCcw
+    expect(compose.contains('Future<ShellTemplate> _wideBaseOf('), isTrue);
+    expect(compose.contains('return rotated.copyWith(rotatedCcw: false);'), isTrue);
+    expect(compose.contains('_wideNative = widget.template.isWideNative;'), isTrue);
+    // 进内屏默认横屏（_landscape = true，方向动画值同步为 1）
+    expect(compose.contains('value: _landscape ? 1 : 0'), isTrue);
+    // 导出不二次旋转：横屏直接用壳图原图
+    expect(compose.contains('_landscape ? (_wideLandscape ?? widget.template) : _portraitTemplate'),
+        isTrue);
+    // 预览 p=1 用竖版基准转 90°（= 原图），不能再用原始横版图
+    expect(compose.contains('? t0.casePath'), isTrue);
+    // 横→竖逆时针：内屏角度符号相反、quarterTurns 用 1（普通模板是 3）
+    expect(compose.contains('(_wideNative ? math.pi / 2 : -math.pi / 2) * p'), isTrue);
+    expect(compose.contains('quarterTurns: _wideNative ? 1 : 3,'), isTrue);
+    // 旋转器支持顺时针
+    final rot = _read('lib/services/case_rotator.dart');
+    expect(rot.contains('bool clockwise = false'), isTrue);
+  });
+
+  test('顺时针旋转器：4×2 → 2×4，方向必须与逆时针相反（内屏基准靠它）', () async {
+    // 旧图：r = x*40、g = y*200 → 左下角 (0,1) 是绿色，右上角 (3,0) 偏红
+    final src = img.Image(width: 4, height: 2);
+    for (var y = 0; y < 2; y++) {
+      for (var x = 0; x < 4; x++) {
+        src.setPixelRgb(x, y, x * 40, y * 200, 0);
+      }
+    }
+    final bytes = Uint8List.fromList(img.encodePng(src));
+    final cw = img.decodePng(await rotateCasePng(bytes, clockwise: true));
+    expect(cw, isNotNull);
+    expect(cw!.width, 2);
+    expect(cw.height, 4);
+    // 顺时针：新(0,0) = 旧(0, 高−1) = 左下角 → 绿
+    expect(cw.getPixel(0, 0).g, greaterThan(150));
+    expect(cw.getPixel(0, 0).r, lessThan(40));
+    // 逆时针（旧行为）：新(0,0) = 旧(宽−1, 0) = 右上角 → 偏红
+    final ccw = img.decodePng(await rotateCasePng(bytes));
+    expect(ccw!.width, 2);
+    expect(ccw.height, 4);
+    expect(ccw.getPixel(0, 0).r, greaterThan(80));
+    expect(ccw.getPixel(0, 0).g, lessThan(40));
+  });
+
+  test('全局顶栏统一：GlassTopBar 高 45 + 标题居中，二级页全部接入', () async {
+    final bar = _read('lib/widgets/glass_top_bar.dart');
+    expect(bar.contains('implements PreferredSizeWidget'), isTrue);
+    expect(bar.contains('static const double barHeight = 45;'), isTrue);
+    expect(bar.contains('Size.fromHeight(barHeight)'), isTrue);
+    expect(bar.contains('alignment: Alignment.center,'), isTrue);
+    // 返回钮 Ø40、左右让位 60 保证标题整栏居中
+    expect(bar.contains('width: 40,'), isTrue);
+    expect(bar.contains('EdgeInsets.symmetric(horizontal: 60)'), isTrue);
+    for (final rel in [
+      'lib/screens/calibrate_screen.dart',
+      'lib/screens/live_trim_screen.dart',
+      'lib/screens/tpl_library_screen.dart',
+      'lib/screens/bg_library_screen.dart',
+      'lib/screens/me_screen.dart',
+      'lib/screens/update_screen.dart',
+    ]) {
+      final src = _read(rel);
+      expect(src.contains('GlassTopBar('), isTrue, reason: rel);
+      expect(src.contains('appBar: AppBar('), isFalse, reason: rel);
+    }
   });
 }
 

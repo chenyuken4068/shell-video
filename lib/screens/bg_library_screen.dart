@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/bg_library_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_top_bar.dart';
 
 /// 背景库：套模板库版式（渐变模糊顶栏 + 返回 + 标题）
 /// · 无右上角 ≡、无底部悬浮分组栏
@@ -88,86 +89,26 @@ class _BgLibraryScreenState extends State<BgLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final safeTop = MediaQuery.paddingOf(context).top;
-    final headerH = safeTop + 64.0;
-
     return Scaffold(
       backgroundColor: AppColors.bg,
       extendBodyBehindAppBar: true,
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(headerH),
-        child: Stack(
-          children: [
-            // 顶栏渐变模糊
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ClipRect(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (rect) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.black, Colors.black, Color(0x8C000000), Color(0x00000000)],
-                      stops: [0.0, 0.70, 0.88, 1.0],
-                    ).createShader(rect),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              AppColors.bg.withValues(alpha: .98),
-                              AppColors.bg.withValues(alpha: .92),
-                              AppColors.bg.withValues(alpha: .55),
-                              AppColors.bg.withValues(alpha: 0),
-                            ],
-                            stops: const [0.0, 0.62, 0.84, 1.0],
-                          ),
-                        ),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // 返回 + 标题 + 计数
-            Positioned(
-              left: 12,
-              right: 14,
-              top: safeTop + 8,
-              height: 44,
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: AppColors.fill, shape: BoxShape.circle),
-                      child: Icon(Icons.chevron_left, size: 22, color: AppColors.text),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('背景', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  Text(
-                    '${_items.length} / ${BgLibraryStore.maxCount}',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.textFaint),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      // 统一顶栏：高 45、标签居中、左侧玻璃返回钮；右侧计数
+      appBar: GlassTopBar(
+        title: '背景库',
+        onBack: () => Navigator.pop(context),
+        actions: [
+          Text(
+            '${_items.length} / ${BgLibraryStore.maxCount}',
+            style: TextStyle(fontSize: 11.5, color: AppColors.textFaint),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
               ? _empty()
               : GridView.builder(
-                  padding: EdgeInsets.fromLTRB(14, headerH + 8, 14, 120),
+                  padding: EdgeInsets.fromLTRB(14, safeTop + 65, 14, 120),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     crossAxisSpacing: 11,

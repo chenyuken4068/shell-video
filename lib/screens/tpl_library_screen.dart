@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import '../theme/app_theme.dart';
 
 import 'dart:io';
@@ -27,6 +26,7 @@ import '../services/template_store.dart';
 import '../services/shared_view.dart';
 
 import '../widgets/anchored_glass_menu.dart';
+import '../widgets/glass_top_bar.dart';
 import '../widgets/main_shell.dart' show gTplGroups, gTplHidden;
 import '../widgets/group_bar.dart';
 import '../widgets/pad_util.dart';
@@ -982,123 +982,42 @@ List<String> get _chips {
 
   Widget build(BuildContext context) {
     final safeTop = MediaQuery.paddingOf(context).top;
-      final headerH = safeTop + 64.0; // 顶栏(渐隐)总高 = 状态栏 + 64
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       extendBodyBehindAppBar: true,
       extendBody: true,
-      // 顶栏：上实下虚（实色 → 模糊透明），标题行下移 40
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(headerH),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: ClipRect(
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (rect) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black,
-                      Colors.black,
-                      Color(0x8C000000),
-                      Color(0x00000000),
-                    ],
-                    stops: [0.0, 0.70, 0.88, 1.0],
-                  ).createShader(rect),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            AppColors.bg.withValues(alpha: .98),
-                            AppColors.bg.withValues(alpha: .92),
-                            AppColors.bg.withValues(alpha: .55),
-                            AppColors.bg.withValues(alpha: 0),
-                          ],
-                          stops: const [0.0, 0.62, 0.84, 1.0],
-                        ),
-                      ),
-                      child: const SizedBox.expand(),
-                    ),
+      // 统一顶栏：高 45、标签居中、左侧玻璃返回钮（18 Fold 外屏右上「＋ 导入模板」）
+      appBar: GlassTopBar(
+        title: '模板库',
+        onBack: () => Navigator.pop(context),
+        actions: [
+          if (isFoldOuter(context))
+            GestureDetector(
+              onTap: _importTemplate,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.fill,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .85),
+                    width: 1.5,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: .06),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
+                child: Icon(Icons.add_rounded,
+                    size: 20, color: AppColors.text),
               ),
             ),
-          Positioned(
-              left: 12,
-              right: 14,
-              top: safeTop + 8,
-              height: 44,
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.fill,
-                        shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: .85),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
         ],
-                      ),
-                      child: Icon(Icons.chevron_left, size: 22, color: AppColors.text),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '模板库',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                  ),
-                  const Spacer(),
-                  // 18 Fold 外屏：原底部 GroupBar 的「＋ 导入模板」上移到右上角圆钮
-                  if (isFoldOuter(context))
-                    GestureDetector(
-                      onTap: _importTemplate,
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppColors.fill,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: .85),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: .06),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Icon(Icons.add_rounded,
-                            size: 20, color: AppColors.text),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            ],
-        
-            
-),
       ),
       body: SafeArea(
         top: false,
@@ -1128,11 +1047,11 @@ List<String> get _chips {
                       : ListView.builder(
 
                       padding: isPadLandscape(context)
-                          ? EdgeInsets.fromLTRB(178, safeTop + 72, 14, 24)
+                          ? EdgeInsets.fromLTRB(178, safeTop + 65, 14, 24)
                           : isFoldOuter(context)
                               ? EdgeInsets.fromLTRB(
-                                  14, safeTop + 72, kFoldOuterDockInset, 24)
-                              : EdgeInsets.fromLTRB(14, safeTop + 72, 14, 120),
+                                  14, safeTop + 65, kFoldOuterDockInset, 24)
+                              : EdgeInsets.fromLTRB(14, safeTop + 65, 14, 120),
 
                       itemCount: _shown.length,
 
@@ -1243,7 +1162,7 @@ List<String> get _chips {
           if (isPadLandscape(context))
             Positioned(
               left: 12,
-              top: safeTop + 72,
+              top: safeTop + 65,
               bottom: 12,
               width: 152,
               child: _padGroupRail(context),

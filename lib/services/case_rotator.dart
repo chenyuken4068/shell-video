@@ -8,13 +8,15 @@ import 'dart:ui' as ui;
 /// 手机上会直接卡死并被系统杀掉（表现为闪退、无 Dart 日志）。
 const int kCaseRotateMaxSide = 4096;
 
-/// 用 Flutter 原生图像编解码（Skia）旋转壳图：逆时针 90° 并输出 PNG。
+/// 用 Flutter 原生图像编解码（Skia）旋转壳图 90° 并输出 PNG。
 ///
 /// 解码前先按长边 [maxSide] 预缩放，避免整张 25MP 位图进入 Dart 堆；
 /// 原生 `toByteData(png)` 编码后立即释放中间纹理。失败返回空字节。
+/// [clockwise] = true 顺时针 90°（原生横版壳图 → 竖版基准用），默认逆时针。
 Future<Uint8List> rotateCasePng(
   Uint8List bytes, {
   int maxSide = kCaseRotateMaxSide,
+  bool clockwise = false,
 }) async {
   ui.ImmutableBuffer? buffer;
   ui.ImageDescriptor? descriptor;
@@ -46,11 +48,18 @@ Future<Uint8List> rotateCasePng(
     src = frame.image;
 
     // 逆时针 90°：新宽 = 原高，新高 = 原宽
+    // 顺时针 90°：先平移到 (原高, 0) 再转 +90°，映射同样是 (h, w)
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     final w = src.width.toDouble();
-    canvas.translate(0, w);
-    canvas.rotate(-math.pi / 2);
+    final h = src.height.toDouble();
+    if (clockwise) {
+      canvas.translate(h, 0);
+      canvas.rotate(math.pi / 2);
+    } else {
+      canvas.translate(0, w);
+      canvas.rotate(-math.pi / 2);
+    }
     canvas.drawImage(
       src,
       ui.Offset.zero,

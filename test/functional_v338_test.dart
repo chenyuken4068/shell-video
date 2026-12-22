@@ -20,7 +20,7 @@ import 'package:shell_video_app/services/video_info.dart';
 void main() {
   // ── 1. 设置 ────────────────────────────────────────────────
   group('AppSettings', () {
-    test('默认值符合设计（原画质/硬件加速/原帧率/cover/matte/light）', () {
+    test('默认值符合设计（原画质/硬件加速/原帧率/cover/light）', () {
       final s = AppSettings();
       expect(s.background, 'white');
       expect(s.quality, Quality.original);
@@ -30,8 +30,6 @@ void main() {
       expect(s.autoPickBg, true);
       expect(s.bootAnim, true);
       expect(s.contentFit, 'cover');
-      expect(s.navGlass, 'matte');
-      expect(s.navGlassOpacity, 0.02);
       expect(s.themeMode, 'light');
       expect(s.updateSource, 'proxy');
       expect(s.tplGroups, isEmpty);
@@ -50,8 +48,6 @@ void main() {
         autoPickBg: false,
         bootAnim: false,
         contentFit: 'stretch',
-        navGlass: 'liquid',
-        navGlassOpacity: 0.18,
         themeMode: 'dark',
         updateSource: 'direct',
         tplGroups: const ['华为', '小米'],
@@ -68,8 +64,6 @@ void main() {
       expect(r.autoPickBg, false);
       expect(r.bootAnim, false);
       expect(r.contentFit, 'stretch');
-      expect(r.navGlass, 'liquid');
-      expect(r.navGlassOpacity, 0.18);
       expect(r.themeMode, 'dark');
       expect(r.updateSource, 'direct');
       expect(r.tplGroups, ['华为', '小米']);
@@ -118,8 +112,29 @@ void main() {
       expect(AppSettings(hardware: false).hardwareLabel, '软件编码');
       expect(AppSettings(fps: 0).fpsLabel, '原帧率');
       expect(AppSettings(fps: 90).fpsLabel, '90fps');
-      expect(AppSettings(navGlass: 'liquid').navGlassLabel, '液态玻璃');
       expect(AppSettings(themeMode: 'system').themeModeLabel, '跟随系统');
+    });
+
+    test('底栏玻璃效果设置已移除：玻璃只保留柔光玻璃（液态玻璃分支与旧字段清理）', () {
+      final me = File('lib/screens/me_screen.dart').readAsStringSync();
+      final shell = File('lib/widgets/main_shell.dart').readAsStringSync();
+      final glass = File('lib/widgets/app_glass.dart').readAsStringSync();
+      final settings = File('lib/services/app_settings.dart').readAsStringSync();
+      // 设置页不再有入口与三级页
+      expect(me.contains('底栏玻璃效果'), isFalse);
+      expect(me.contains('_NavGlassPage'), isFalse);
+      expect(me.contains('_pickNavGlass'), isFalse);
+      expect(me.contains('液态玻璃'), isFalse);
+      expect(me.contains('glass_preview_tile'), isFalse);
+      // 底栏固定柔光玻璃，没有液态玻璃分支
+      expect(shell.contains('sdf_glass_nav'), isFalse);
+      expect(shell.contains('SdfGlassNavBar'), isFalse);
+      expect(shell.contains('gNavGlass'), isFalse);
+      expect(shell.contains('kNavGlassOpacity = 0.02'), isTrue);
+      expect(shell.contains('LiquidGlassSettings.matteLight'), isTrue);
+      expect(glass.contains('kNavGlassOpacity'), isTrue);
+      // 设置模型不再保留 navGlass / navGlassOpacity 字段（旧 settings.json 里的值被忽略）
+      expect(settings.contains('navGlass'), isFalse);
     });
 
     test('首页默认卡片顺序包含创建页全部 5 张卡', () {
@@ -262,6 +277,47 @@ void main() {
       final s = L.shellScale;
       expect(L.canvasH,
           closeTo(10 + L.caseH * s + L.gap + 20, 1e-6));
+    });
+  });
+
+  // ── 2.1 长截图识别（图片模式自动切长截图）──────────────────────
+  group('LongshotComposer.isLongShot', () {
+    test('小米 17 Pro / Find X10 Pro Max 屏幕孔（约 2.17）：小米14 长截图 1200×5464 命中', () {
+      // 小米 17 Pro：1195×2599；OPPO Find X10 Pro Max（高清）：1804×3922
+      for (final hole in [(1195, 2599), (1804, 3922)]) {
+        expect(
+          LongshotComposer.isLongShot(1200, 5464,
+              screenW: hole.$1, screenH: hole.$2),
+          isTrue,
+          reason: 'hole=$hole',
+        );
+      }
+    });
+
+    test('普通截图 / 普通照片不误判', () {
+      // 小米 14 普通截图 1200×2669（≈屏幕孔比例）、9:16 照片 1080×1920、4:3 横图
+      expect(LongshotComposer.isLongShot(1200, 2669, screenW: 1195, screenH: 2599),
+          isFalse);
+      expect(LongshotComposer.isLongShot(1080, 1920, screenW: 1195, screenH: 2599),
+          isFalse);
+      expect(LongshotComposer.isLongShot(4000, 3000, screenW: 1195, screenH: 2599),
+          isFalse);
+      // 横版超宽图不按长截图处理
+      expect(LongshotComposer.isLongShot(6000, 1000, screenW: 1195, screenH: 2599),
+          isFalse);
+      // 坏参数不命中
+      expect(LongshotComposer.isLongShot(0, 5464, screenW: 1195, screenH: 2599),
+          isFalse);
+      expect(LongshotComposer.isLongShot(1200, 5464, screenW: 0, screenH: 0),
+          isFalse);
+    });
+
+    test('阈值：屏幕孔高宽比 ×1.3（2.17 → 2.83）', () {
+      // 2.8 倍高宽比（1200×3360）不命中；3.0 倍（1200×3600）命中
+      expect(LongshotComposer.isLongShot(1200, 3360, screenW: 1195, screenH: 2599),
+          isFalse);
+      expect(LongshotComposer.isLongShot(1200, 3600, screenW: 1195, screenH: 2599),
+          isTrue);
     });
   });
 
@@ -529,7 +585,9 @@ void main() {
         expect(call, contains("contentStretch: gContentFit.value == 'stretch'"));
       }
       expect(src, contains('HdTemplates.buildTemplate(v.templateId)'));
-      expect(src, contains('_activeTemplate = rotated ?? resolved'));
+      // 切色后 _activeTemplate 必须换成新配色（横屏用旋转稿/横版原图，竖屏用竖版基准）
+      expect(src, contains('_activeTemplate = _landscape'));
+      expect(src, contains('(land ?? wideBase ?? resolved)'));
     });
 
     test('合成台预览与导出共用 contentFit 设置并随设置刷新', () {
@@ -538,6 +596,22 @@ void main() {
       expect(src, contains('gContentFit.addListener(_onContentFitChanged)'));
       expect(src, contains('gContentFit.removeListener(_onContentFitChanged)'));
       expect(RegExp(r'fit: _previewContentFit,').allMatches(src).length, 3);
+    });
+
+    test('长截图素材：图片模式自动切长截图模式，预览/导出用当前配色竖版模板', () {
+      final src = File('${root.path}/lib/screens/compose_screen.dart').readAsStringSync();
+      expect(src, contains('LongshotComposer.isLongShot('));
+      expect(src, contains('_enterLongMode(notify: true)'));
+      expect(src, contains('ShellTemplate get _longTemplate'));
+      final longCalls = RegExp(r'LongshotComposer\.compose\([\s\S]*?shellRatio: 0\.8,')
+          .allMatches(src).map((m) => m.group(0)!).toList();
+      expect(longCalls.length, 2);
+      for (final call in longCalls) {
+        expect(call, contains('template: _longTemplate,'));
+        expect(call, isNot(contains('template: widget.template,')));
+      }
+      // 换色后预览要重算
+      expect(src, contains('_longTemplate.casePath,'));
     });
 
     test('启动不再弹更新弹窗，版本更新内容保留在「版本更新」页', () {
@@ -549,8 +623,8 @@ void main() {
       expect(update.contains('_changelog'), isTrue);
       expect(update.contains('本版本更新内容'), isTrue);
       final manifest = jsonDecode(File('${root.path}/version.json').readAsStringSync());
-      expect(manifest['version'], '3.3.12');
-      expect(manifest['build'], '412');
+      expect(manifest['version'], '3.3.13');
+      expect(manifest['build'], '413');
     });
 
     test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {

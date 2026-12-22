@@ -82,7 +82,8 @@ void main() {
       expect(me.contains('通用设置'), isFalse);
       expect(me.contains('_GeneralSheet'), isFalse);
       expect(me.contains("title: '设置'"), isTrue);
-      expect(me.contains('底栏玻璃效果'), isTrue);
+      // 底栏玻璃效果设置项已删除（玻璃只保留柔光玻璃）
+      expect(me.contains('底栏玻璃效果'), isFalse);
       expect(me.contains('自动取色'), isTrue);
       expect(me.contains('背景模式'), isTrue);
       expect(me.contains('版本更新'), isTrue);

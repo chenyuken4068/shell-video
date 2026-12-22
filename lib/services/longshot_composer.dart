@@ -17,6 +17,31 @@ import '../models/shell_template.dart';
 /// 4. 背景：纯色，或背景图按画布宽缩放后竖向平铺；
 ///    bgMirror = true 时交替上下翻转（镜像复制），接缝无痕
 class LongshotComposer {
+  /// 素材是否为「长截图」类超长竖图：竖图高宽比 > 屏幕孔高宽比 × [factor]（默认 1.3）。
+  ///
+  /// 图片模式（壳不变形、屏幕孔固定）下放长截图：
+  ///   · 等比裁切：等比放大到铺满屏幕孔 → 只截到中段（约一半内容被裁掉，还从中间截断）
+  ///   · 拉伸贴合：整张长图硬压进屏幕孔比例 → 纵向被压扁（1200×5464 压到 47.8%）
+  /// 这类素材应直接走长截图模式（内容等比 + 壳纵向拉长），两种画面合成设置都得到同一好结果。
+  ///
+  /// 例（小米 17 Pro / OPPO Find X10 Pro Max，屏幕孔高宽比约 2.17）：
+  ///   · 小米 14 长截图 1200×5464（4.55）→ true（阈值 2.83）
+  ///   · 同机普通截图 / 9:16 照片（约 2.2 / 1.78）→ false
+  static bool isLongShot(
+    int contentW,
+    int contentH, {
+    required int screenW,
+    required int screenH,
+    double factor = 1.3,
+  }) {
+    if (contentW <= 0 || contentH <= 0 || screenW <= 0 || screenH <= 0) {
+      return false;
+    }
+    if (contentH <= contentW) return false; // 只认竖版超长图
+    final hole = math.max(screenW, screenH) / math.min(screenW, screenH);
+    return contentH / contentW > hole * factor;
+  }
+
   /// 加载图片为 ui.Image
   static Future<ui.Image> _load(String path) async {
     final bytes = await File(path).readAsBytes();

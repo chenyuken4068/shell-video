@@ -5,7 +5,6 @@ import 'pad_util.dart';
 
 import 'package:flutter/material.dart';
 
-import 'sdf_glass_nav.dart';
 import 'package:flutter_liquid_glass_kit/flutter_liquid_glass_kit.dart';
 
 import '../screens/home_screen.dart';
@@ -15,7 +14,7 @@ import '../screens/me_screen.dart';
 /// 全局当前 Tab（合成完成"打开图库"等跨页跳转用）
 final ValueNotifier<int> gTab = ValueNotifier<int>(0);
 
-/// 主框架：创作 / 图库 / 我的 三 Tab + 液态玻璃悬浮底栏（flutter_liquid_glass_kit）
+/// 主框架：创作 / 图库 / 我的 三 Tab + 柔光玻璃悬浮底栏
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -23,13 +22,11 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-/// 底栏玻璃效果（设置页可切换，即时生效）：matte = 柔光玻璃 / liquid = 液态玻璃
-final ValueNotifier<String> gNavGlass = ValueNotifier<String>('matte');
 /// 画面合成方式：cover = 等比裁切 / stretch = 拉伸贴合
 final ValueNotifier<String> gContentFit = ValueNotifier<String>('cover');
 
-/// 液态玻璃通透度（越小越透，0.02 ~ 0.30），设置页可调，即时生效
-final ValueNotifier<double> gNavGlassOpacity = ValueNotifier<double>(0.11);
+/// 柔光玻璃通透度（固定值：底栏玻璃效果只保留「柔光玻璃」，不再提供切换）
+const double kNavGlassOpacity = 0.02;
 
 /// 模板库分组顺序（空 = 内置默认顺序）
 final ValueNotifier<List<String>> gTplGroups =
@@ -77,8 +74,7 @@ class _MainShellState extends State<MainShell> {
 
     @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: Listenable.merge(
-            <Listenable>[gNavGlass, gNavGlassOpacity, gThemeMode]),
+        animation: Listenable.merge(<Listenable>[gThemeMode]),
         builder: (context, _) => _build(context),
       );
 
@@ -206,48 +202,23 @@ class _MainShellState extends State<MainShell> {
               MeScreen(key: ValueKey('me-${gThemeMode.value.name}')),
             ],
           ),
-          // 液态玻璃悬浮底栏（flutter_liquid_glass_kit 组件：
+          // 柔光玻璃悬浮底栏（flutter_liquid_glass_kit 组件：
           // Android 使用 matte-glass 渲染 = 磨砂模糊 + 高光边框 + 半透明染色 + 分层阴影）
-          if (gNavGlass.value == 'liquid')
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 16 + MediaQuery.paddingOf(context).bottom,
-              child: SdfGlassNavBar(
-                opacity: gNavGlassOpacity.value,
-                currentIndex: _tab,
-                onTap: _switchTo,
-                items: const [
-                  SdfNavItem(
-                      icon: Icons.add_box_outlined,
-                      activeIcon: Icons.add_box,
-                      label: '创作'),
-                  SdfNavItem(
-                      icon: Icons.video_library_outlined,
-                      activeIcon: Icons.video_library,
-                      label: '图库'),
-                  SdfNavItem(
-                      icon: Icons.person_outline,
-                      activeIcon: Icons.person,
-                      label: '我的'),
-                ],
+          // 底栏玻璃效果只保留「柔光玻璃」，不再有液态玻璃分支
+          LiquidGlassFloatingNavBar(
+            child:   LiquidGlassNavBar(
+              // 底色：纯白 + 模糊（原来走包的自适应 tint = 近白偏灰 0xFFF8F8FA）
+              // 柔光玻璃：透明度（通透 ↔ 实）+ 外圈高光描边
+              settings: (AppColors.isDark
+                      ? LiquidGlassSettings.matteDark
+                      : LiquidGlassSettings.matteLight)
+                  .copyWith(
+              // 柔光玻璃（原版）：纯白着色 + 模糊 + 外圈高光描边
+              tintOpacity: 0.03 + kNavGlassOpacity * 0.85,
+              blurSigma: 8 + kNavGlassOpacity * 45,
+              borderOpacity: 0.55,
+              borderWidth: 1.5,
               ),
-            )
-          else
-            LiquidGlassFloatingNavBar(
-              child:   LiquidGlassNavBar(
-                // 底色：纯白 + 模糊（原来走包的自适应 tint = 近白偏灰 0xFFF8F8FA）
-                // 柔光玻璃：透明度（通透 ↔ 实）+ 外圈高光描边
-                settings: (AppColors.isDark
-                        ? LiquidGlassSettings.matteDark
-                        : LiquidGlassSettings.matteLight)
-                    .copyWith(
-                // 柔光玻璃（原版）：纯白着色 + 模糊 + 外圈高光描边
-                tintOpacity: 0.03 + gNavGlassOpacity.value * 0.85,
-                blurSigma: 8 + gNavGlassOpacity.value * 45,
-                borderOpacity: 0.55,
-                borderWidth: 1.5,
-                ),
                 currentIndex: _tab,
                 onTap: _switchTo,
                 // Android 指示器动画：弹性缩放跟随

@@ -71,6 +71,11 @@ class ShellTemplate {
   /// 右侧圆角：没单独给（D 型屏）时沿用 cornerR
   int get rightCornerR => cornerR2 > 0 ? cornerR2 : cornerR;
 
+  /// 原生横版壳图：壳图本身宽 > 高（如小米 18 Fold 内屏 900×640，屏幕 769×544）。
+  /// 这类模板的「竖屏」是横版壳图顺时针转 90° 得到的，
+  /// 与普通模板（竖版壳图逆时针转 90° 得横屏）方向相反，方向逻辑要单独处理。
+  bool get isWideNative => caseWidth > caseHeight;
+
   /// 预览用圆角（乘以缩放 k）：
   /// 竖屏模板：左边 cornerR（小）、右边 rightCornerR（D 型屏大圆角）；
   /// 横屏（rotatedCcw）模板：逆时针转 90° 后原右边变成【上边】、原左边变成【下边】，
@@ -137,6 +142,20 @@ class ShellTemplate {
         screenW: screenH,
         screenH: screenW,
         rotatedCcw: true,
+      );
+
+  /// 横版壳图顺时针旋转 90° 后同步变换屏幕框（[rotatedCounterClockwise] 的逆变换）。
+  /// 原生横版模板（小米 18 Fold 内屏）用它换算成竖版基准：
+  /// 屏幕 (x, y) → (旧高 − y − h, x)，宽高互换。
+  ShellTemplate rotatedClockwise(String rotatedPath) => copyWith(
+        casePath: rotatedPath,
+        caseWidth: caseHeight,
+        caseHeight: caseWidth,
+        screenX: caseHeight - screenY - screenH,
+        screenY: screenX,
+        screenW: screenH,
+        screenH: screenW,
+        rotatedCcw: false,
       );
 
   /// 壳图实际像素尺寸与标定几何不一致时（如旋转时按 4096 长边降采样），

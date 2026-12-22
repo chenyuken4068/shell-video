@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_log.dart';
 import '../services/app_settings.dart';
+import '../services/app_update.dart';
 import '../theme/app_theme.dart';
 import '../widgets/anchored_glass_menu.dart';
+import '../widgets/glass_top_bar.dart';
 import '../widgets/liquid_glass.dart';
 
 /// 远程更新清单地址（多源容错，国内网络自动降级）
@@ -77,7 +76,8 @@ class UpdateScreen extends StatefulWidget {
   State<UpdateScreen> createState() => _UpdateScreenState();
 }
 
-class _UpdateScreenState extends State<UpdateScreen> {
+class _UpdateScreenState extends State<UpdateScreen>
+    with WidgetsBindingObserver {
   bool _checking = true;
   String _current = '';
   String _build = '';
@@ -88,14 +88,29 @@ class _UpdateScreenState extends State<UpdateScreen> {
     List<(String, String)> _remoteNotes = const [];
   bool _netError = false;
 
-  /// 当前版本更新内容（内置 changelog：新增 / 优化 / 修复）
+  // ── 应用内更新状态（下载安装包 → 拉起系统安装器）────────────────
+  bool _downloading = false;
+  double _dlProgress = 0; // 0~1；<0 表示服务器未返回总大小
+  int _dlReceived = 0;
+  int _dlTotal = 0;
+  double _dlSpeed = 0; // B/s
+  String _dlSourceLabel = '';
+  ApkDownloader? _dlTask;
+  String? _apkPath; // 已下载完成的安装包
+  String _apkVersion = ''; // 已缓存安装包对应的版本
+  bool _installing = false;
+  bool _waitingInstallPermission = false;
+
+  /// 当前版本更新内容（内置 changelog：新增 / 优化 / 修复；'§' 为分区标题）
   static const List<(String, String)> _changelog = [
-    ('新增', '多颜色模板（OPPO / vivo 共 33 色）'),
-    ('新增', '背景自动取色 + 0~100 高斯模糊'),
-    ('新增', '实况照片预览播放'),
-    ('新增', '模板库自制分组合并 + 类型标签'),
-    ('优化', '屏幕框标定算法（贴合更准）'),
-    ('优化', '比例切换改为同画布连续缩放'),
+    ('§', '新增'),
+    ('新增', '应用内更新：版本更新页直接下载安装包（默认国内代理，支持断点续传），下载完成自动拉起系统安装'),
+    ('新增', '长截图自动识别：导入长截图自动切换到「长截图」模式，等比裁切 / 拉伸贴合两种设置都能导出完整、不变形的带壳长图'),
+    ('§', '优化'),
+    ('优化', '全局二级页顶栏统一为 45 高、标题居中（导入与标定 / 裁剪台 / 模板库 / 背景库 / 设置 / 版本更新）'),
+    ('优化', '设置页移除「底栏玻璃效果」选项，玻璃效果统一为柔光玻璃'),
+    ('§', '修复'),
+    ('修复', '长截图预览与导出改用当前配色 / 竖版模板，换色后不再用错手机壳'),
     ('修复', '若干细节问题'),
   ];
 
@@ -109,7 +124,24 @@ class _UpdateScreenState extends State<UpdateScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadSourceAndCheck();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _dlTask?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 从系统「安装未知应用」授权页返回：尝试拉起安装（未授权会再次提示）
+    if (state == AppLifecycleState.resumed && _waitingInstallPermission) {
+      _waitingInstallPermission = false;
+      _installApk();
+    }
   }
 
   String _lastSource = '';
@@ -126,6 +158,10 @@ class _UpdateScreenState extends State<UpdateScreen> {
 
   Future<void> _setSource(String v) async {
     if (_source == v) return;
+    if (_downloading) {
+      _toast('正在下载，完成后再切换更新源');
+      return;
+    }
     setState(() => _source = v);
     try {
       final store = SettingsStore();
@@ -265,6 +301,20 @@ class _UpdateScreenState extends State<UpdateScreen> {
       AppLog.i('更新检查失败: 所有源都不可达');
       _netError = true;
     }
+    // 该版本已下载过安装包（例如上次点取消安装）→ 直接显示「立即安装」
+    String? cachedPath;
+    final hasNew = isRemoteUpdateAvailable(
+      currentVersion: cur,
+      currentBuild: build,
+      remoteVersion: latest,
+      remoteBuild: remoteBuild,
+    );
+    if (hasNew) {
+      try {
+        final f = await ApkDownloader.cachedApk(latest);
+        cachedPath = f?.path;
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _current = cur;
@@ -272,16 +322,186 @@ class _UpdateScreenState extends State<UpdateScreen> {
       _latest = latest;
       _latestBuild = remoteBuild;
       _apkUrl = apkUrl;
-            _remoteNotes = notes;
+      _remoteNotes = notes;
       _lastCheck = _netError ? '网络不可用' : '刚刚';
       _checking = false;
-      AppLog.i('更新检查: 当前=$cur 远程=$latest 网络错误=$_netError');
+      _apkPath = cachedPath;
+      _apkVersion = cachedPath == null ? '' : latest;
+      _dlProgress = 0;
+      _dlReceived = 0;
+      _dlTotal = 0;
+      _dlSpeed = 0;
+      _dlSourceLabel = '';
+      AppLog.i('更新检查: 当前=$cur 远程=$latest 网络错误=$_netError 已缓存安装包=${cachedPath != null}');
     });
+  }
+
+  // ── 应用内更新：下载安装包 → 拉起系统安装器 ─────────────────────
+
+  /// 下载源显示名（实际命中的地址，代理失败回退直链后会变）
+  String _downloadSourceLabel(String url) {
+    if (url.startsWith(kApkProxy) || url.contains('gh-proxy')) return '国内代理';
+    if (url.contains('github.com') || url.contains('githubusercontent.com')) {
+      return 'GitHub 直连';
+    }
+    return '直链';
+  }
+
+  String _fmtBytes(int b) {
+    if (b <= 0) return '0 B';
+    if (b < 1024) return '$b B';
+    if (b < 1024 * 1024) return '${(b / 1024).toStringAsFixed(1)} KB';
+    return '${(b / 1024 / 1024).toStringAsFixed(1)} MB';
+  }
+
+  /// 点击「下载更新」：App 内直接下载 APK。
+  /// 默认走国内代理（kApkProxy），代理失败自动回退 GitHub 直链；支持断点续传。
+  Future<void> _startDownload() async {
+    if (_downloading) return;
+    final ver = _latest.isEmpty ? _current : _latest;
+    final raw = _apkUrl.isNotEmpty
+        ? _apkUrl
+        : 'https://github.com/chenyuken4068/shell-video/releases/latest';
+    // 下载源与更新源一致：国内代理（默认）或 GitHub 直连
+    final preferred = _source == 'direct' ? raw : proxiedUrl(raw);
+    final urls = <String>[preferred];
+    if (preferred != raw) urls.add(raw);
+    final task = ApkDownloader();
+    _dlTask = task;
+    final sw = Stopwatch()..start();
+    var lastTick = 0;
+    var lastBytes = 0;
+    if (mounted) {
+      setState(() {
+        _downloading = true;
+        _dlProgress = 0;
+        _dlReceived = 0;
+        _dlTotal = 0;
+        _dlSpeed = 0;
+        _dlSourceLabel = _source == 'direct' ? 'GitHub 直连' : '国内代理';
+        _apkPath = null;
+      });
+    }
+    try {
+      final file = await task.download(
+        urls: urls,
+        fileName: ApkDownloader.fileNameFor(ver),
+        onProgress: (received, total, url) {
+          final ms = sw.elapsedMilliseconds;
+          var speed = _dlSpeed;
+          if (ms - lastTick >= 400) {
+            if (lastTick > 0 && ms > lastTick) {
+              speed = (received - lastBytes) * 1000 / (ms - lastTick);
+            }
+            lastTick = ms;
+            lastBytes = received;
+          }
+          if (!mounted) return;
+          setState(() {
+            _dlReceived = received;
+            _dlTotal = total;
+            _dlProgress =
+                total > 0 ? (received / total).clamp(0.0, 1.0).toDouble() : -1;
+            _dlSpeed = speed;
+            _dlSourceLabel = _downloadSourceLabel(url);
+          });
+        },
+      );
+      if (!mounted) return;
+      if (file != null) {
+        setState(() {
+          _downloading = false;
+          _dlProgress = 1;
+          _apkPath = file.path;
+          _apkVersion = ver;
+        });
+        _toast('v$ver 安装包下载完成');
+        await _installApk();
+      } else if (task.cancelled) {
+        setState(() => _downloading = false);
+        _toast('已取消下载，下次点击可续传');
+      } else {
+        setState(() => _downloading = false);
+        _toast('下载失败，请检查网络或切换更新源后重试');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _downloading = false);
+      _toast('下载失败: $e');
+    } finally {
+      if (identical(_dlTask, task)) _dlTask = null;
+    }
+  }
+
+  void _cancelDownload() {
+    _dlTask?.cancel();
+  }
+
+  /// 删除缓存安装包后重新下载
+  Future<void> _redownload() async {
+    final ver = _apkVersion.isEmpty ? _latest : _apkVersion;
+    await ApkDownloader.clearCache(ver);
+    if (!mounted) return;
+    setState(() => _apkPath = null);
+    await _startDownload();
+  }
+
+  /// 拉起系统安装器；没有「安装未知应用」权限时引导去设置，返回后自动继续
+  Future<void> _installApk() async {
+    final path = _apkPath;
+    if (path == null || _installing) return;
+    setState(() => _installing = true);
+    try {
+      final can = await ApkInstaller.canInstall();
+      if (!can) {
+        _waitingInstallPermission = true;
+        if (mounted) setState(() => _installing = false);
+        if (mounted) _showInstallPermissionDialog();
+        return;
+      }
+      final ok = await ApkInstaller.install(path);
+      if (!ok && mounted) _toast('无法拉起系统安装，请检查系统权限后重试');
+    } catch (e) {
+      if (mounted) _toast('安装失败: $e');
+    } finally {
+      if (mounted) setState(() => _installing = false);
+    }
+  }
+
+  void _showInstallPermissionDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text('需要安装权限',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        content: const Text(
+          '请在系统设置中允许「壳映」安装未知应用，返回后会自动继续安装。',
+          style: TextStyle(fontSize: 13, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _waitingInstallPermission = false;
+              Navigator.pop(ctx);
+            },
+            child: Text('取消', style: TextStyle(color: AppColors.textSub)),
+          ),
+          FilledButton(
+            key: const Key('update-open-install-settings'),
+            onPressed: () {
+              Navigator.pop(ctx);
+              ApkInstaller.openSettings();
+            },
+            child: const Text('去设置'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final safeTop = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: AppColors.bg,
       extendBodyBehindAppBar: true,
@@ -294,9 +514,10 @@ class _UpdateScreenState extends State<UpdateScreen> {
           child: SizedBox(height: 64, child: _bottomButton()),
         ),
       ),
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(safeTop + 64),
-        child: _topBar(context),
+      // 统一顶栏：高 45、标签居中、左侧玻璃返回钮
+      appBar: GlassTopBar(
+        title: '版本更新',
+        onBack: () => Navigator.pop(context),
       ),
       body: Column(
         children: [
@@ -323,106 +544,19 @@ class _UpdateScreenState extends State<UpdateScreen> {
                     // 底部留出悬浮底栏的高度 + 余量，最后一张卡片能滚到悬浮底栏上方
                     padding: EdgeInsets.fromLTRB(
                       16,
-                      MediaQuery.paddingOf(context).top + 72,
+                      MediaQuery.paddingOf(context).top + 65,
                       16,
                       MediaQuery.paddingOf(context).bottom + 104,
                     ),
                     children: [
                       _hero(),
                       _changelogCard(),
+                      if (_downloading || _apkPath != null) _downloadCard(),
                       const SizedBox(height: 4),
                       _versionCard(),
                       const SizedBox(height: 60),
                     ],
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 玻璃顶栏（照模板库：上实下虚 + 模糊）
-  Widget _topBar(BuildContext context) {
-    final safeTop = MediaQuery.paddingOf(context).top;
-    return SizedBox(
-      height: safeTop + 64,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ClipRect(
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (rect) => const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black,
-                    Colors.black,
-                    Color(0x8C000000),
-                    Color(0x00000000),
-                  ],
-                  stops: [0.0, 0.70, 0.88, 1.0],
-                ).createShader(rect),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          AppColors.bg.withValues(alpha: .98),
-                          AppColors.bg.withValues(alpha: .92),
-                          AppColors.bg.withValues(alpha: .55),
-                          AppColors.bg.withValues(alpha: 0),
-                        ],
-                        stops: const [0.0, 0.62, 0.84, 1.0],
-                      ),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 14,
-            top: safeTop + 10,
-            height: 44,
-            child: Row(
-                children: [
-                  const SizedBox(width: 12),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.fill,
-                        shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: .85),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-                      ),
-                      child: Icon(Icons.chevron_left,
-                          size: 22, color: AppColors.text),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text('版本更新',
-                      style: TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.w800)),
-                ],
-              ),
           ),
         ],
       ),
@@ -530,7 +664,17 @@ class _UpdateScreenState extends State<UpdateScreen> {
                           fontSize: 13.5, fontWeight: FontWeight.w800),
                     ),
                   )
-                : Padding(
+                : _notes[i].$1 == 'img'
+                    // 日志配图
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset(_notes[i].$2,
+                              fit: BoxFit.fitWidth, width: double.infinity),
+                        ),
+                      )
+                    : Padding(
               padding: EdgeInsets.only(bottom: i == _notes.length - 1 ? 0 : 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -682,24 +826,121 @@ class _UpdateScreenState extends State<UpdateScreen> {
 
   Widget _divider() => const Divider(height: 1, color: Color(0xFFF1F4F9));
 
+  /// 应用内更新进度卡：下载中显示进度条 / 速度 / 来源，下载完成显示「可安装」
+  Widget _downloadCard() {
+    final downloading = _downloading;
+    final done = _apkPath != null;
+    final p = _dlProgress;
+    final percent = p >= 0 ? (p * 100).floor().clamp(0, 100) : null;
+    final srcLabel = _dlSourceLabel.isEmpty ? '国内代理' : _dlSourceLabel;
+    final String subLine;
+    if (done) {
+      subLine =
+          '安装包 ${_fmtBytes(_dlTotal > 0 ? _dlTotal : _dlReceived)} · 下载源：$srcLabel';
+    } else if (_dlTotal > 0) {
+      subLine =
+          '${_fmtBytes(_dlReceived)} / ${_fmtBytes(_dlTotal)} · ${_fmtBytes(_dlSpeed.round())}/s · 下载源：$srcLabel';
+    } else {
+      subLine = '${_fmtBytes(_dlReceived)} · ${_fmtBytes(_dlSpeed.round())}/s · 下载源：$srcLabel';
+    }
+    return Container(
+      key: const Key('update-download-card'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: glassCardGradient(),
+        border: Border.all(color: glassCardBorder(), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  downloading ? '正在下载 v$_latest' : '已下载 v$_apkVersion',
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                downloading ? (percent == null ? '下载中…' : '$percent%') : '可安装',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: downloading
+                      ? AppColors.accent
+                      : const Color(0xFF1E7B38),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: downloading ? (p >= 0 ? p : null) : 1,
+              minHeight: 6,
+              backgroundColor: const Color(0xFFEDF1F7),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                downloading ? AppColors.accent : const Color(0xFF34C759),
+              ),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(subLine,
+                    style: TextStyle(fontSize: 11, color: AppColors.textSub)),
+              ),
+              if (done)
+                GestureDetector(
+                  key: const Key('update-redownload'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _redownload,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      '重新下载',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bottomButton() {
     final has = _hasUpdate;
+    final String label;
+    if (_downloading) {
+      final p = _dlProgress;
+      label = p >= 0
+          ? '下载中 ${(p * 100).floor()}% · 点击取消'
+          : '下载中… 点击取消';
+    } else if (has && _apkPath != null) {
+      label = _installing ? '正在拉起安装…' : '立即安装';
+    } else if (has) {
+      label = '下载更新';
+    } else {
+      label = '检测更新';
+    }
+    final VoidCallback onTap = _downloading
+        ? _cancelDownload
+        : has
+            ? (_apkPath != null ? _installApk : _startDownload)
+            : _check;
     return GestureDetector(
-      onTap: has
-          ? () async {
-              final raw = _apkUrl.isNotEmpty
-                  ? _apkUrl
-                  : 'https://github.com/chenyuken4068/shell-video/releases/latest';
-              final url = _source == 'direct' ? raw : proxiedUrl(raw);
-              try {
-                final ok = await launchUrl(Uri.parse(url),
-                    mode: LaunchMode.externalApplication);
-                if (!ok && mounted) _toast('无法打开下载链接');
-              } catch (e) {
-                if (mounted) _toast('打开链接失败: $e');
-              }
-            }
-          : _check,
+      onTap: onTap,
       child: LiquidGlass(
         borderRadius: 32,
         blur: 24,
@@ -708,6 +949,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
           child: Container(
             height: 50,
             alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
               gradient: const LinearGradient(
@@ -723,12 +965,29 @@ class _UpdateScreenState extends State<UpdateScreen> {
                 ),
               ],
             ),
-            child: Text(
-              has ? '下载更新' : '检测更新',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_downloading && _dlProgress > 0)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: _dlProgress.clamp(0.0, 1.0).toDouble(),
+                      child: ColoredBox(
+                        color: Colors.white.withValues(alpha: .22),
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
