@@ -10,6 +10,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../widgets/pad_util.dart';
 import '../widgets/glass_top_bar.dart';
+import '../widgets/anchored_glass_menu.dart';
 import '../services/device_profile.dart';
 import 'package:flutter/services.dart';
 
@@ -773,316 +774,300 @@ class _ListRow extends StatelessWidget {
 
 
 
-/// 默认导出设置弹层
+/// 导出设置分类：视频 / 图片 / 实况
+enum _ExportKind { video, image, live }
 
-class _SettingsSheet extends StatefulWidget {
-
+/// 导出设置正文（视频 / 图片 / 实况三类共用）
+class _ExportSettingsBody extends StatefulWidget {
   final AppSettings initial;
+  final _ExportKind kind;
+  final ValueChanged<AppSettings>? onChanged;
 
-
-
-  const _SettingsSheet({required this.initial});
-
-
+  const _ExportSettingsBody({
+    required this.initial,
+    required this.kind,
+    this.onChanged,
+  });
 
   @override
-
-  State<_SettingsSheet> createState() => _SettingsSheetState();
-
+  State<_ExportSettingsBody> createState() => _ExportSettingsBodyState();
 }
 
-
-
-class _SettingsSheetState extends State<_SettingsSheet> {
-
+class _ExportSettingsBodyState extends State<_ExportSettingsBody> {
   late Quality _quality = widget.initial.quality;
-
   late bool _hardware = widget.initial.hardware;
-
   late int _fps = widget.initial.fps;
+  late Quality _liveQuality = widget.initial.liveQuality;
+  late bool _liveHardware = widget.initial.liveHardware;
+  late int _liveFps = widget.initial.liveFps;
+  late String _imageQuality = normImageQuality(widget.initial.imageQuality);
+  late String _longQuality = normImageQuality(widget.initial.longQuality);
+  late String _liveImageQuality =
+      normImageQuality(widget.initial.liveImageQuality);
 
-  late bool _autoSaveBg = widget.initial.autoSaveBg;
-  late String _contentFit = widget.initial.contentFit;
+  static const _qualityOptions = [
+    Quality.original,
+    Quality.p1080,
+    Quality.p720,
+  ];
+  static const _fpsOptions = [0, 24, 30, 48, 60, 90, 120];
 
   /// 改动即生效 + 立刻写盘（**只改本页字段**，其它设置保留）
   Future<void> _apply() async {
     final cur = await SettingsStore().load();
-    await SettingsStore().save(cur.copyWith(
-      quality: _quality,
-      hardware: _hardware,
-      fps: _fps,
-      autoSaveBg: _autoSaveBg,
-      contentFit: _contentFit,
-    ));
-    gContentFit.value = _contentFit;
+    late AppSettings next;
+    switch (widget.kind) {
+      case _ExportKind.video:
+        next = cur.copyWith(
+          quality: _quality,
+          hardware: _hardware,
+          fps: _fps,
+        );
+      case _ExportKind.image:
+        next = cur.copyWith(
+          imageQuality: _imageQuality,
+          longQuality: _longQuality,
+        );
+      case _ExportKind.live:
+        next = cur.copyWith(
+          liveImageQuality: _liveImageQuality,
+          liveQuality: _liveQuality,
+          liveHardware: _liveHardware,
+          liveFps: _liveFps,
+        );
+    }
+    await SettingsStore().save(next);
+    if (widget.kind == _ExportKind.image) {
+      gImageQuality.value = _imageQuality;
+      gLongQuality.value = _longQuality;
+    }
+    widget.onChanged?.call(next);
   }
 
+  String _qLabel(Quality q) => switch (q) {
+        Quality.original => '原画质',
+        Quality.p1080 => '1080P',
+        Quality.p720 => '720P',
+      };
 
+  Widget _qualityRow({
+    required IconData icon,
+    required String keyPrefix,
+    required Quality value,
+    required ValueChanged<Quality> onChanged,
+    String label = '输出画质',
+  }) =>
+      GlassSelectRow(
+        icon: icon,
+        label: label,
+        valueText: _qLabel(value),
+        capsuleKey: Key(keyPrefix),
+        menuWidth: 172,
+        maxHeight: 240,
+        options: const [
+          SettingOption('原画质', Icons.auto_awesome_outlined),
+          SettingOption('1080P', Icons.hd_outlined),
+          SettingOption('720P', Icons.sd_outlined),
+        ],
+        selectedIndex: _qualityOptions.indexOf(value).clamp(0, 2),
+        onPick: (i) => onChanged(_qualityOptions[i]),
+      );
+
+  Widget _fpsRow({
+    required String keyPrefix,
+    required int value,
+    required ValueChanged<int> onChanged,
+  }) =>
+      GlassSelectRow(
+        icon: Icons.speed_outlined,
+        label: '导出帧率',
+        valueText: value <= 0 ? '原帧率' : '$value fps',
+        capsuleKey: Key(keyPrefix),
+        menuWidth: 160,
+        maxHeight: 400,
+        options: [
+          for (final f in _fpsOptions)
+            SettingOption(f <= 0 ? '原帧率' : '$f fps', Icons.speed_outlined),
+        ],
+        selectedIndex: _fpsOptions.contains(value) ? _fpsOptions.indexOf(value) : 0,
+        onPick: (i) => onChanged(_fpsOptions[i]),
+      );
+
+  Widget _hardwareRow({
+    required String keyPrefix,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) =>
+      GlassSelectRow(
+        icon: Icons.memory_outlined,
+        label: '编码方式',
+        valueText: value ? '硬件加速' : '软件编码',
+        capsuleKey: Key(keyPrefix),
+        menuWidth: 172,
+        maxHeight: 220,
+        options: const [
+          SettingOption('硬件加速', Icons.memory_outlined),
+          SettingOption('软件编码', Icons.developer_board_outlined),
+        ],
+        selectedIndex: value ? 0 : 1,
+        onPick: (i) => onChanged(i == 0),
+      );
+
+  Widget _note(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 11.5, height: 1.55, color: AppColors.textSub),
+        ),
+      );
+
+  List<Widget> _rows() {
+    switch (widget.kind) {
+      case _ExportKind.video:
+        return [
+          _qualityRow(
+            icon: Icons.high_quality_outlined,
+            keyPrefix: 'select-quality',
+            value: _quality,
+            onChanged: (v) {
+              setState(() => _quality = v);
+              _apply();
+            },
+          ),
+          _fpsRow(
+            keyPrefix: 'select-fps',
+            value: _fps,
+            onChanged: (v) {
+              setState(() => _fps = v);
+              _apply();
+            },
+          ),
+          _hardwareRow(
+            keyPrefix: 'select-hardware',
+            value: _hardware,
+            onChanged: (v) {
+              setState(() => _hardware = v);
+              _apply();
+            },
+          ),
+          _note('建议选 1080P + 30 帧：导出速度最快，效果最佳；'
+              '选「原画质 + 原帧率」视频规格过高，导出会明显变慢。'),
+        ];
+      case _ExportKind.image:
+        return [
+          GlassSelectRow(
+            icon: Icons.image_outlined,
+            label: '图片导出画质',
+            valueText: imageQualityLabel(_imageQuality),
+            capsuleKey: const Key('select-image-quality'),
+            menuWidth: 172,
+            maxHeight: 280,
+            options: [
+              for (final q in kImageQualitySteps)
+                SettingOption(q.$2, Icons.image_outlined),
+            ],
+            selectedIndex: kImageQualitySteps
+                .indexWhere((e) => e.$1 == _imageQuality)
+                .clamp(0, kImageQualitySteps.length - 1),
+            onPick: (i) {
+              setState(() => _imageQuality = kImageQualitySteps[i].$1);
+              _apply();
+            },
+          ),
+          GlassSelectRow(
+            icon: Icons.photo_size_select_large_outlined,
+            label: '长截图导出画质',
+            valueText: imageQualityLabel(_longQuality),
+            capsuleKey: const Key('select-long-quality'),
+            menuWidth: 172,
+            maxHeight: 280,
+            options: [
+              for (final q in kImageQualitySteps)
+                SettingOption(q.$2, Icons.photo_size_select_large_outlined),
+            ],
+            selectedIndex: kImageQualitySteps
+                .indexWhere((e) => e.$1 == _longQuality)
+                .clamp(0, kImageQualitySteps.length - 1),
+            onPick: (i) {
+              setState(() => _longQuality = kImageQualitySteps[i].$1);
+              _apply();
+            },
+          ),
+          _note('图片导出画质按成品长边封顶（4K=3840 / 2K=2560 / 1080P=1920）；'
+              '长截图按画布宽度封顶（4K=2160 / 2K=1440 / 1080P=1080）。只缩不放。'),
+        ];
+      case _ExportKind.live:
+        return [
+          // 实况 = 图片（封面帧）+ 视频，两类输出画质分别设置
+          GlassSelectRow(
+            icon: Icons.image_outlined,
+            label: '图片输出画质',
+            valueText: imageQualityLabel(_liveImageQuality),
+            capsuleKey: const Key('select-live-image-quality'),
+            menuWidth: 172,
+            maxHeight: 280,
+            options: [
+              for (final q in kImageQualitySteps)
+                SettingOption(q.$2, Icons.image_outlined),
+            ],
+            selectedIndex: kImageQualitySteps
+                .indexWhere((e) => e.$1 == _liveImageQuality)
+                .clamp(0, kImageQualitySteps.length - 1),
+            onPick: (i) {
+              setState(() => _liveImageQuality = kImageQualitySteps[i].$1);
+              _apply();
+            },
+          ),
+          _qualityRow(
+            icon: Icons.high_quality_outlined,
+            keyPrefix: 'select-live-quality',
+            label: '视频输出画质',
+            value: _liveQuality,
+            onChanged: (v) {
+              setState(() => _liveQuality = v);
+              _apply();
+            },
+          ),
+          _fpsRow(
+            keyPrefix: 'select-live-fps',
+            value: _liveFps,
+            onChanged: (v) {
+              setState(() => _liveFps = v);
+              _apply();
+            },
+          ),
+          _hardwareRow(
+            keyPrefix: 'select-live-hardware',
+            value: _liveHardware,
+            onChanged: (v) {
+              setState(() => _liveHardware = v);
+              _apply();
+            },
+          ),
+          _note('实况导出设置独立于视频/图片：图片输出画质管封面帧（按长边封顶，4K=3840 / '
+              '2K=2560 / 1080P=1920），视频输出画质 / 帧率 / 编码方式管实况视频部分。'),
+        ];
+    }
+  }
 
   @override
-
   Widget build(BuildContext context) {
-
     return Container(
-
-      margin: const EdgeInsets.fromLTRB(14, 14, 14, 96),
-
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
-
+      margin: const EdgeInsets.fromLTRB(0, 6, 0, 24),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: glassCardGradient(),
         border: Border.all(color: glassCardBorder(), width: 1.5),
       ),
-
       child: Column(
-
         mainAxisSize: MainAxisSize.min,
-
         crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-
-          const Text(
-
-            '默认导出设置',
-
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-
-          ),
-
-          const SizedBox(height: 16),
-
-          const Text('输出画质', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-          const SizedBox(height: 8),
-
-          Row(
-
-            children: [
-
-              _seg('原画质', _quality == Quality.original, () => setState(() => _quality = Quality.original)),
-
-              const SizedBox(width: 10),
-
-              _seg('1080P', _quality == Quality.p1080, () => setState(() => _quality = Quality.p1080)),
-
-              const SizedBox(width: 10),
-
-              _seg('720P', _quality == Quality.p720, () => setState(() => _quality = Quality.p720)),
-
-            ],
-
-          ),
-
-          const SizedBox(height: 16),
-
-          const Text('导出帧率', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-          const SizedBox(height: 8),
-
-          Row(
-
-            children: [
-
-              _seg('原帧率', _fps <= 0, () => setState(() => _fps = 0)),
-
-              const SizedBox(width: 10),
-
-              _seg('24', _fps == 24, () => setState(() => _fps = 24)),
-
-              const SizedBox(width: 10),
-
-              _seg('30', _fps == 30, () => setState(() => _fps = 30)),
-
-              const SizedBox(width: 10),
-
-              _seg('48', _fps == 48, () => setState(() => _fps = 48)),
-
-            ],
-
-          ),
-
-          const SizedBox(height: 8),
-
-          Row(
-
-            children: [
-
-              _seg('60', _fps == 60, () => setState(() => _fps = 60)),
-
-              const SizedBox(width: 10),
-
-              _seg('90', _fps == 90, () => setState(() => _fps = 90)),
-
-              const SizedBox(width: 10),
-
-              _seg('120', _fps == 120, () => setState(() => _fps = 120)),
-
-              const Spacer(),
-
-            ],
-
-          ),
-
-          const SizedBox(height: 16),
-
-          Row(
-
-            children: [
-
-              const Expanded(
-
-                child: Text('硬件加速编码', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-              ),
-
-              Switch(
-
-                value: _hardware,
-
-                onChanged: (v) {
-                    setState(() => _hardware = v);
-                    _apply();
-                  },
-
-              ),
-
-            ],
-
-          ),
-
-          const SizedBox(height: 16),
-
-          Row(
-
-            children: [
-
-              const Expanded(
-
-                child: Text('自动留存模板背景',
-
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-              ),
-
-              Switch(
-
-                value: _autoSaveBg,
-
-                onChanged: (v) {
-                    setState(() => _autoSaveBg = v);
-                    _apply();
-                  },
-
-              ),
-
-            ],
-
-          ),
-
-
-          const SizedBox(height: 16),
-
-          const Text('画面合成',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-
-          const SizedBox(height: 8),
-
-          Row(
-            children: [
-              _seg('等比裁切', _contentFit != 'stretch', () => setState(() {
-                    _contentFit = 'cover';
-                  })),
-              const SizedBox(width: 10),
-              _seg('拉伸贴合', _contentFit == 'stretch', () => setState(() {
-                    _contentFit = 'stretch';
-                  })),
-            ],
-          ),
-
-          const SizedBox(height: 6),
-
-          Text(
-            _contentFit == 'stretch'
-                ? '素材会被拉伸填满屏幕孔，四边严丝合缝，比例可能变形'
-                : '素材等比放大后居中裁切，不变形，但边缘可能被裁掉',
-            style: TextStyle(fontSize: 11.5, height: 1.5, color: AppColors.textSub),
-          ),
-
-          const SizedBox(height: 14),
-          Text(
-            '建议选 1080P + 30 帧：导出速度最快，效果最佳；'
-            '选「原画质 + 原帧率」视频规格过高，导出会明显变慢。',
-            style: TextStyle(fontSize: 11.5, height: 1.55, color: AppColors.textSub),
-          ),
-        ],
-
+        children: _rows(),
       ),
-
     );
-
   }
-
-
-
-  Widget _seg(String label, bool active, VoidCallback onTap) {
-
-    return Expanded(
-
-      child: GestureDetector(
-
-        onTap: () {
-          onTap();
-          _apply();
-        },
-
-        child: Container(
-
-          alignment: Alignment.center,
-
-          padding: const EdgeInsets.symmetric(vertical: 12),
-
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFFEAF2FF) : const Color(0xFFF2F4F8),
-            borderRadius: BorderRadius.circular(19),
-            border: Border.all(
-              color: active
-                  ? AppColors.accent.withValues(alpha: .42)
-                  : Colors.transparent,
-              width: active ? 0.5 : 0,
-            ),
-          ),
-
-          child: Text(
-
-            label,
-
-            style: TextStyle(
-
-              fontSize: 13,
-
-              fontWeight: FontWeight.w600,
-
-              color: active ? AppColors.accent : AppColors.textSub,
-
-            ),
-
-          ),
-
-        ),
-
-      ),
-
-    );
-
-  }
-
 }
-
-
-
-
 
 /// 创作页排序：拖动 + 眼睛隐藏 + 恢复默认（即时保存）
 Future<void> showHomeSortSheet(BuildContext context) async {
@@ -1284,6 +1269,173 @@ class _SettingsHeader extends StatelessWidget {
   }
 }
 
+/// 设置项里的一个选项（菜单用）
+class SettingOption {
+  final String label;
+  final IconData icon;
+  const SettingOption(this.label, this.icon);
+}
+
+/// 全局统一的「胶囊 + 锚定玻璃菜单」选择器
+/// —— 与「版本更新」页的更新源切换完全同款：
+///    右侧 30 高胶囊（accent 8% 底、1px accent 18% 边框、圆角 15、12/w700 主色 + expand_more 17），
+///    点击弹出锚定玻璃菜单，当前项行尾打勾。
+/// 设置页里所有「选择 / 开关」都用它，替代分段按钮与 Switch。
+class GlassSelectRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  /// 右侧胶囊显示的当前值
+  final String valueText;
+
+  /// 菜单选项（顺序即索引）
+  final List<SettingOption> options;
+  final int selectedIndex;
+  final ValueChanged<int> onPick;
+
+  /// 胶囊 key（测试 / 定位用）
+  final Key? capsuleKey;
+  final double menuWidth;
+  final double maxHeight;
+
+  const GlassSelectRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.valueText,
+    required this.options,
+    required this.selectedIndex,
+    required this.onPick,
+    this.capsuleKey,
+    this.menuWidth = 180,
+    this.maxHeight = 420,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Builder(
+            builder: (btnCtx) => GestureDetector(
+              key: capsuleKey,
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                showAnchoredGlassMenu(
+                  anchorContext: btnCtx,
+                  menuWidth: menuWidth,
+                  maxHeight: maxHeight,
+                  items: [
+                    for (var i = 0; i < options.length; i++)
+                      AnchoredMenuItem(
+                        icon: options[i].icon,
+                        label: options[i].label,
+                        checked: i == selectedIndex,
+                        onTap: () => onPick(i),
+                      ),
+                  ],
+                );
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 168),
+                child: Container(
+                  height: 30,
+                  padding: const EdgeInsets.only(left: 11, right: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: .08),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: .18),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          valueText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.expand_more_rounded,
+                          size: 17, color: AppColors.accent),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 开关类设置 → 胶囊菜单（开启 / 关闭）
+class GlassSwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Key? capsuleKey;
+
+  const GlassSwitchRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.capsuleKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassSelectRow(
+      icon: icon,
+      label: label,
+      valueText: value ? '开启' : '关闭',
+      capsuleKey: capsuleKey,
+      menuWidth: 150,
+      maxHeight: 200,
+      options: const [
+        SettingOption('开启', Icons.check_circle_outline),
+        SettingOption('关闭', Icons.remove_circle_outline),
+      ],
+      selectedIndex: value ? 0 : 1,
+      onPick: (i) => onChanged(i == 0),
+    );
+  }
+}
+
+/// 打开设置页（合成台右上角设置按钮直达）
+Future<void> openSettingsPage(BuildContext context) async {
+  final s = await SettingsStore().load();
+  if (!context.mounted) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => _SettingsScreen(initial: s)),
+  );
+}
+
 /// 二级页面：设置（分组列表）
 class _SettingsScreen extends StatefulWidget {
   final AppSettings initial;
@@ -1301,22 +1453,23 @@ class _SettingsScreenState extends State<_SettingsScreen> {
     bool? autoSaveBg,
     bool? bootAnim,
     String? themeMode,
+    String? contentFit,
+    int? canvasVideo,
+    int? canvasImage,
+    int? canvasLive,
+    int? canvasLong,
   }) =>
-      AppSettings(
-        background: _s.background,
-        quality: _s.quality,
-        hardware: _s.hardware,
-        fps: _s.fps,
-        autoSaveBg: autoSaveBg ?? _s.autoSaveBg,
-        autoPickBg: autoPickBg ?? _s.autoPickBg,
-        bootAnim: bootAnim ?? _s.bootAnim,
-        themeMode: themeMode ?? _s.themeMode,
-        updateSource: _s.updateSource,
-        tplGroups: _s.tplGroups,
-        tplHidden: _s.tplHidden,
-        homeOrder: _s.homeOrder,
-        homeHidden: _s.homeHidden,
-        contentFit: _s.contentFit,
+      // 用 copyWith 只改指定字段，其余（画质/图片画质/实况设置等）原样保留
+      _s.copyWith(
+        autoSaveBg: autoSaveBg,
+        autoPickBg: autoPickBg,
+        bootAnim: bootAnim,
+        themeMode: themeMode,
+        contentFit: contentFit,
+        canvasVideo: canvasVideo,
+        canvasImage: canvasImage,
+        canvasLive: canvasLive,
+        canvasLong: canvasLong,
       );
 
   @override
@@ -1336,22 +1489,43 @@ class _SettingsScreenState extends State<_SettingsScreen> {
       autoPickBg: _s.autoPickBg,
       bootAnim: _s.bootAnim,
       themeMode: _s.themeMode,
+      contentFit: _s.contentFit,
+      canvasVideo: _s.canvasVideo,
+      canvasImage: _s.canvasImage,
+      canvasLive: _s.canvasLive,
+      canvasLong: _s.canvasLong,
     );
     await SettingsStore().save(_s);
     gAutoPickBg.value = _s.autoPickBg;
+    gContentFit.value = _s.contentFit;
     gThemeMode.value = AppTheme.parse(_s.themeMode);
+    gCanvasVideo.value = normCanvasSize(_s.canvasVideo);
+    gCanvasImage.value = normCanvasSize(_s.canvasImage);
+    gCanvasLive.value = normCanvasSize(_s.canvasLive);
+    gCanvasLong.value = normCanvasSize(_s.canvasLong);
   }
 
-  Future<void> _pickThemeMode() async {
-    final r = await Navigator.push<String>(
+  /// 设置某一项合成画布大小（100~125，每 5 一档）
+  Future<void> _setCanvas({int? video, int? image, int? live, int? long}) async {
+    setState(() => _s = _copy(
+          canvasVideo: video,
+          canvasImage: image,
+          canvasLive: live,
+          canvasLong: long,
+        ));
+    await _save();
+  }
+
+  /// 进入对应导出设置子页（视频 / 图片 / 实况），返回后刷新一级摘要
+  Future<void> _openExportSettings(_ExportKind kind) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _ThemeModePage(initial: _s.themeMode),
+        builder: (_) => _ExportSettingsPage(initial: _s, kind: kind),
       ),
     );
-    if (r == null || !mounted) return;
-    setState(() => _s = _copy(themeMode: r));
-    await _save();
+    final fresh = await SettingsStore().load();
+    if (mounted) setState(() => _s = fresh);
   }
 
   @override
@@ -1372,18 +1546,48 @@ class _SettingsScreenState extends State<_SettingsScreen> {
               children: [
                 _groupTitle('创作与导出'),
                 _card([
-                  _row(Icons.ios_share_outlined, '导出默认设置',
-                      '${_s.qualityLabel} · ${_s.fpsLabel} · ${_s.hardwareLabel}', () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => _ExportSettingsPage(initial: _s),
-                      ),
-                    ).then((_) async {
-                      final fresh = await SettingsStore().load();
-                      if (mounted) setState(() => _s = fresh);
-                    });
-                  }),
+                  // 画面合成 & 自动留存背景：从导出默认设置外移到一级界面
+                  GlassSelectRow(
+                    icon: Icons.aspect_ratio_outlined,
+                    label: '画面合成',
+                    valueText: _s.contentFit == 'stretch' ? '拉伸贴合' : '等比裁切',
+                    capsuleKey: const Key('select-content-fit'),
+                    menuWidth: 178,
+                    maxHeight: 220,
+                    options: const [
+                      SettingOption('等比裁切', Icons.crop_free),
+                      SettingOption('拉伸贴合', Icons.open_in_full),
+                    ],
+                    selectedIndex: _s.contentFit == 'stretch' ? 1 : 0,
+                    onPick: (i) async {
+                      setState(() =>
+                          _s = _copy(contentFit: i == 0 ? 'cover' : 'stretch'));
+                      await _save();
+                    },
+                  ),
+                  GlassSwitchRow(
+                    icon: Icons.save_outlined,
+                    label: '自动留存模板背景',
+                    value: _s.autoSaveBg,
+                    capsuleKey: const Key('switch-auto-save-bg'),
+                    onChanged: (v) async {
+                      setState(() => _s = _copy(autoSaveBg: v));
+                      await _save();
+                    },
+                  ),
+                  _row(Icons.movie_outlined, '视频导出设置',
+                      '${_s.qualityLabel} · ${_s.fpsLabel} · ${_s.hardwareLabel}',
+                      () => _openExportSettings(_ExportKind.video)),
+                  _row(
+                      Icons.image_outlined,
+                      '图片导出设置',
+                      '${imageQualityLabel(_s.imageQuality)} · 长截图 '
+                          '${imageQualityLabel(_s.longQuality)}',
+                      () => _openExportSettings(_ExportKind.image)),
+                  _row(Icons.motion_photos_on_outlined, '实况导出设置',
+                      '图片 ${_s.liveImageQualityLabel} · 视频 ${_s.liveQualityLabel} · '
+                          '${_s.liveFpsLabel} · ${_s.liveHardwareLabel}',
+                      () => _openExportSettings(_ExportKind.live)),
                   _row(Icons.sort_outlined, '模板库排序', null, () {
                     Navigator.push(
                       context,
@@ -1397,37 +1601,115 @@ class _SettingsScreenState extends State<_SettingsScreen> {
                     );
                   }),
                 ]),
+                _groupTitle('画布大小调整'),
+                _card([
+                  GlassSelectRow(
+                    icon: Icons.movie_outlined,
+                    label: '视频合成',
+                    valueText: '${_s.canvasVideo}%',
+                    capsuleKey: const Key('canvas-size-video'),
+                    menuWidth: 150,
+                    maxHeight: 330,
+                    options: [
+                      for (final p in kCanvasSizeSteps)
+                        SettingOption('$p%', Icons.aspect_ratio_outlined),
+                    ],
+                    selectedIndex: kCanvasSizeSteps.indexOf(
+                        normCanvasSize(_s.canvasVideo)),
+                    onPick: (i) =>
+                        _setCanvas(video: kCanvasSizeSteps[i]),
+                  ),
+                  GlassSelectRow(
+                    icon: Icons.image_outlined,
+                    label: '图片合成',
+                    valueText: '${_s.canvasImage}%',
+                    capsuleKey: const Key('canvas-size-image'),
+                    menuWidth: 150,
+                    maxHeight: 330,
+                    options: [
+                      for (final p in kCanvasSizeSteps)
+                        SettingOption('$p%', Icons.aspect_ratio_outlined),
+                    ],
+                    selectedIndex: kCanvasSizeSteps.indexOf(
+                        normCanvasSize(_s.canvasImage)),
+                    onPick: (i) =>
+                        _setCanvas(image: kCanvasSizeSteps[i]),
+                  ),
+                  GlassSelectRow(
+                    icon: Icons.motion_photos_on_outlined,
+                    label: '实况合成',
+                    valueText: '${_s.canvasLive}%',
+                    capsuleKey: const Key('canvas-size-live'),
+                    menuWidth: 150,
+                    maxHeight: 330,
+                    options: [
+                      for (final p in kCanvasSizeSteps)
+                        SettingOption('$p%', Icons.aspect_ratio_outlined),
+                    ],
+                    selectedIndex: kCanvasSizeSteps.indexOf(
+                        normCanvasSize(_s.canvasLive)),
+                    onPick: (i) => _setCanvas(live: kCanvasSizeSteps[i]),
+                  ),
+                  GlassSelectRow(
+                    icon: Icons.photo_size_select_large_outlined,
+                    label: '长截图合成',
+                    valueText: '${_s.canvasLong}%',
+                    capsuleKey: const Key('canvas-size-long'),
+                    menuWidth: 150,
+                    maxHeight: 330,
+                    options: [
+                      for (final p in kCanvasSizeSteps)
+                        SettingOption('$p%', Icons.aspect_ratio_outlined),
+                    ],
+                    selectedIndex: kCanvasSizeSteps.indexOf(
+                        normCanvasSize(_s.canvasLong)),
+                    onPick: (i) => _setCanvas(long: kCanvasSizeSteps[i]),
+                  ),
+                ]),
                 _groupTitle('界面'),
                 _card([
-                  _switchRow(
-                    Icons.brush_outlined,
-                    '自动取色',
-                    _s.autoPickBg,
-                    (v) async {
+                  GlassSwitchRow(
+                    icon: Icons.brush_outlined,
+                    label: '自动取色',
+                    value: _s.autoPickBg,
+                    capsuleKey: const Key('switch-auto-pick-bg'),
+                    onChanged: (v) async {
                       setState(() => _s = _copy(autoPickBg: v));
                       await _save();
                     },
                   ),
-                  _row(Icons.brightness_6_outlined, '背景模式', _s.themeModeLabel,
-                      _pickThemeMode),
-                ]),
-                _groupTitle('数据'),
-                _card([
-                  _switchRow(
-                    Icons.play_circle_outline,
-                    '开屏动画',
-                    _s.bootAnim,
-                    (v) async {
-                      setState(() => _s = _copy(bootAnim: v));
+                  GlassSelectRow(
+                    icon: Icons.brightness_6_outlined,
+                    label: '背景模式',
+                    valueText: _s.themeModeLabel,
+                    capsuleKey: const Key('select-theme-mode'),
+                    menuWidth: 175,
+                    options: const [
+                      SettingOption('白色', Icons.light_mode_outlined),
+                      SettingOption('黑色', Icons.dark_mode_outlined),
+                      SettingOption('跟随系统', Icons.brightness_auto_outlined),
+                    ],
+                    selectedIndex: switch (_s.themeMode) {
+                      'dark' => 1,
+                      'system' => 2,
+                      _ => 0,
+                    },
+                    onPick: (i) async {
+                      setState(() => _s = _copy(
+                          themeMode: const ['light', 'dark', 'system'][i]));
                       await _save();
                     },
                   ),
-                  _switchRow(
-                    Icons.save_outlined,
-                    '自动留存模板背景',
-                    _s.autoSaveBg,
-                    (v) async {
-                      setState(() => _s = _copy(autoSaveBg: v));
+                ]),
+                _groupTitle('数据'),
+                _card([
+                  GlassSwitchRow(
+                    icon: Icons.play_circle_outline,
+                    label: '开屏动画',
+                    value: _s.bootAnim,
+                    capsuleKey: const Key('switch-boot-anim'),
+                    onChanged: (v) async {
+                      setState(() => _s = _copy(bootAnim: v));
                       await _save();
                     },
                   ),
@@ -1442,7 +1724,28 @@ class _SettingsScreenState extends State<_SettingsScreen> {
             const VerticalDivider(width: 1),
             Expanded(
               flex: 4,
-              child: _ExportSettingsPage(initial: _s),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (k, title) in const [
+                      (_ExportKind.video, '视频导出设置'),
+                      (_ExportKind.image, '图片导出设置'),
+                      (_ExportKind.live, '实况导出设置'),
+                    ]) ...[
+                      _groupTitle(title),
+                      _ExportSettingsBody(
+                        initial: _s,
+                        kind: k,
+                        onChanged: (fresh) {
+                          if (mounted) setState(() => _s = fresh);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
         ],
@@ -1517,128 +1820,30 @@ class _SettingsScreenState extends State<_SettingsScreen> {
     );
   }
 
-  Widget _switchRow(
-      IconData icon, String label, bool value, ValueChanged<bool> onChanged) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: AppColors.accent),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(label,
-                style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-          ),
-          Transform.scale(
-            scale: 0.85,
-            child: Switch.adaptive(
-              value: value,
-              activeThumbColor: Colors.white,
-              activeTrackColor: AppColors.accent,
-              onChanged: onChanged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-/// 三级页：背景模式（白色 / 黑色 / 跟随系统）
-class _ThemeModePage extends StatefulWidget {
-  final String initial;
-  const _ThemeModePage({required this.initial});
-
-  @override
-  State<_ThemeModePage> createState() => _ThemeModePageState();
-}
-
-class _ThemeModePageState extends State<_ThemeModePage> {
-  late final String _mode = widget.initial;
-
-  static const _options = [
-    ('light', '白色', Icons.light_mode_outlined),
-    ('dark', '黑色', Icons.dark_mode_outlined),
-    ('system', '跟随系统', Icons.brightness_auto_outlined),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          const _SettingsHeader(title: '背景模式'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: glassCardGradient(),
-                    border: Border.all(color: glassCardBorder(), width: 1.5),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final o in _options)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            Navigator.pop(context, o.$1);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 15),
-                            child: Row(
-                              children: [
-                                Icon(o.$3, size: 20, color: AppColors.accent),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(o.$2,
-                                      style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700)),
-                                ),
-                                if (_mode == o.$1)
-                                  Icon(Icons.check_rounded,
-                                      size: 20, color: AppColors.accent),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-
-/// 三级页：导出默认设置（原弹卡内容）
+/// 三级页：导出设置（按视频 / 图片 / 实况拆分）
 class _ExportSettingsPage extends StatelessWidget {
   final AppSettings initial;
-  const _ExportSettingsPage({required this.initial});
+  final _ExportKind kind;
+  const _ExportSettingsPage({required this.initial, required this.kind});
 
   @override
   Widget build(BuildContext context) {
+    final title = switch (kind) {
+      _ExportKind.video => '视频导出设置',
+      _ExportKind.image => '图片导出设置',
+      _ExportKind.live => '实况导出设置',
+    };
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          const _SettingsHeader(title: '导出默认设置'),
+          _SettingsHeader(title: title),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
-              child: _SettingsSheet(initial: initial),
+              child: _ExportSettingsBody(initial: initial, kind: kind),
             ),
           ),
         ],

@@ -23,6 +23,7 @@ import 'bg_library_screen.dart';
 import 'calibrate_screen.dart';
 
 import 'library_screen.dart';
+import '../widgets/media_card.dart' show SaveToastKind, showSaveToast;
 
 import 'tpl_library_screen.dart';
 import '../widgets/live_badge.dart';
@@ -313,13 +314,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
       if (saved == true && mounted) {
-
-        ScaffoldMessenger.of(context).showSnackBar(
-
-          const SnackBar(content: Text('新壳模板已添加')),
-
-        );
-
+        // 图库保存同款玻璃胶囊：成功提示 → 绿色字
+        showSaveToast(context,
+            kind: SaveToastKind.success, message: '新壳模板已添加');
       }
 
     } catch (e) {
@@ -411,13 +408,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
       if (saved == true && mounted) {
-
-        ScaffoldMessenger.of(context).showSnackBar(
-
-          const SnackBar(content: Text('透明模板已添加')),
-
-        );
-
+        // 图库保存同款玻璃胶囊：成功提示 → 绿色字
+        showSaveToast(context,
+            kind: SaveToastKind.success, message: '透明模板已添加');
       }
 
     } catch (e) {

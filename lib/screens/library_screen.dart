@@ -434,8 +434,11 @@ class LibraryScreenState extends State<LibraryScreen> {
       if (await _save(it)) ok++;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已保存 $ok / ${list.length} 个到相册')),
+    // 与图库保存同款玻璃胶囊：全部成功 → 绿字；有失败 → 红字
+    showSaveToast(
+      context,
+      kind: ok == list.length ? SaveToastKind.success : SaveToastKind.error,
+      message: '已保存 $ok / ${list.length} 个到相册',
     );
   }
 

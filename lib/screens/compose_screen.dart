@@ -36,9 +36,11 @@ import '../services/export_store.dart';
 import '../services/video_info.dart';
 import '../widgets/glass_top_bar.dart';
 import '../widgets/liquid_glass.dart';
+import '../widgets/media_card.dart' show SaveToastKind, showSaveToast;
 import '../widgets/screen_hole_clipper.dart';
 import '../widgets/main_shell.dart' show gContentFit;
 import 'library_screen.dart';
+import 'me_screen.dart' show openSettingsPage;
 
 /// 合成台模式：所有合成能力集中在 ComposeScreen 一个页面，按需调用
 enum ComposeMode {
@@ -92,6 +94,11 @@ class _ComposeScreenState extends State<ComposeScreen>
   Quality _quality = Quality.original;
   bool _hardware = true;
   int _fpsOverride = 0; // 0 = 原帧率（来自我的页设置）
+  // 实况导出设置（设置 → 实况导出设置，独立于视频/图片）
+  Quality _liveQuality = Quality.original;
+  bool _liveHardware = true;
+  int _liveFps = 0;
+  String _liveImageQuality = 'original'; // 实况封面帧（图片）输出画质
 
   // 生成屏占比：标定框占成品画布比例（默认 0.9；调小四周加留白）
   double _ratio = 0.9;
@@ -157,6 +164,12 @@ class _ComposeScreenState extends State<ComposeScreen>
     }
     _initColors();
     gContentFit.addListener(_onContentFitChanged);
+    gCanvasVideo.addListener(_onContentFitChanged);
+    gCanvasImage.addListener(_onContentFitChanged);
+    gCanvasLive.addListener(_onContentFitChanged);
+    gCanvasLong.addListener(_onContentFitChanged);
+    gImageQuality.addListener(_onContentFitChanged);
+    gLongQuality.addListener(_onContentFitChanged);
     _orientCtrl = AnimationController(
         vsync: this, duration: _orientAnim, value: _landscape ? 1 : 0)
       ..addStatusListener((_) {
@@ -267,6 +280,33 @@ class _ComposeScreenState extends State<ComposeScreen>
     if (mounted) setState(() {});
   }
 
+  /// 当前合成模式对应的画布大小（%，设置项 100~125，默认 125）
+  int get _canvasPct {
+    if (widget.mode == ComposeMode.live) return gCanvasLive.value;
+    if (widget.imageMode) return gCanvasImage.value;
+    return gCanvasVideo.value;
+  }
+
+  /// 传给 Composer 的等效屏占比：Composer 固定公式 = 壳框 ÷ ratio × 1.1，
+  /// 要得到「壳框 ÷ 屏占比 × 画布%」→ ratio × 110 ÷ 画布%
+  double get _exportRatio => _ratio * 110 / _canvasPct;
+
+  /// 长截图画布百分比（%，设置项 100~125，默认 125 = 原 shellRatio 0.8）
+  int get _longCanvasPct => gCanvasLong.value;
+
+  /// 长截图 shellRatio：画布宽 = 壳宽 ÷ shellRatio → 100 / 百分比%
+  /// 若「长截图导出画质」限定了画布宽上限（4K=2160 / 2K=1440 / 1080P=1080），
+  /// 则加大 shellRatio 让整幅画布等比缩到该宽度（预览/导出同一条公式）
+  double get _longShellRatio {
+    final base = 100 / _longCanvasPct;
+    final maxW = longQualityMaxWidth(gLongQuality.value);
+    if (maxW <= 0) return base;
+    final w = _longTemplate.caseWidth;
+    if (w <= 0) return base;
+    final r = w / maxW;
+    return r > base ? r : base;
+  }
+
   /// 预览与导出保持同一画面合成方式：等比裁切 cover / 拉伸贴合 fill
   BoxFit get _previewContentFit =>
       gContentFit.value == 'stretch' ? BoxFit.fill : BoxFit.cover;
@@ -274,6 +314,12 @@ class _ComposeScreenState extends State<ComposeScreen>
   @override
   void dispose() {
     gContentFit.removeListener(_onContentFitChanged);
+    gCanvasVideo.removeListener(_onContentFitChanged);
+    gCanvasImage.removeListener(_onContentFitChanged);
+    gCanvasLive.removeListener(_onContentFitChanged);
+    gCanvasLong.removeListener(_onContentFitChanged);
+    gImageQuality.removeListener(_onContentFitChanged);
+    gLongQuality.removeListener(_onContentFitChanged);
     _saveBgPreset();
     _orientCtrl.dispose();
     _ratioCtrl.dispose();
@@ -376,12 +422,17 @@ class _ComposeScreenState extends State<ComposeScreen>
       _quality = s.quality;
       _hardware = s.hardware;
       _fpsOverride = s.fps;
+      _liveQuality = s.liveQuality;
+      _liveHardware = s.liveHardware;
+      _liveFps = s.liveFps;
+      _liveImageQuality = s.liveImageQuality;
     });
   }
 
 
 
   /// 保存到系统相册（按导出文件的实际类型选 putVideo / putImage）
+  /// 提示统一用图库保存同款玻璃胶囊：成功绿字、失败红字
   Future<void> _saveToAlbum() async {
     final out = _donePath;
     if (out == null) return;
@@ -389,8 +440,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       final ok = await Gal.requestAccess(toAlbum: false);
       if (!ok) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('未获得相册访问权限，请在系统设置中允许访问照片和视频')));
+          showSaveToast(context,
+              kind: SaveToastKind.error, message: '保存失败，请检查相册权限');
         }
         return;
       }
@@ -404,13 +455,13 @@ class _ComposeScreenState extends State<ComposeScreen>
         await Gal.putImage(out);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('已保存到相册')));
+        showSaveToast(context,
+            kind: SaveToastKind.success, message: '已保存到相册');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('保存失败: $e')));
+        showSaveToast(context,
+            kind: SaveToastKind.error, message: '保存失败: $e');
       }
     }
   }
@@ -466,6 +517,42 @@ class _ComposeScreenState extends State<ComposeScreen>
                 ? '图片创作'
                 : '视频创作',
         onBack: () => Navigator.maybePop(context),
+        actions: [
+          // 设置按钮：直达「设置」页（可调画布大小等）
+          GestureDetector(
+            key: const Key('compose-settings-btn'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () async {
+              HapticFeedback.selectionClick();
+              await openSettingsPage(context);
+              // 设置页改完画质/帧率/编码后返回，必须重新读取，否则导出仍用进入页面时的旧值
+              await _loadDefaults();
+              if (mounted) setState(() {});
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.fill,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .85),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Icon(Icons.settings_outlined,
+                  size: 21, color: AppColors.text),
+            ),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -872,12 +959,13 @@ class _ComposeScreenState extends State<ComposeScreen>
       double? canvasRatioOverride,
     }) {
     final ratioRaw = canvasRatioOverride ?? _canvasRatio;
-    // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
+    // 画布 = 壳框 ÷ 缩放 × 画布大小%（设置项 100~125，默认 125%）；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     final pad = (t.screenW * 0.06).round();
     final shellW = t.screenW + pad * 2;
     final shellH = t.screenH + pad * 2;
-    var bw = shellW / _ratio * 1.1;
-    var bh = shellH / _ratio * 1.1;
+    final k = _canvasPct / 100.0;
+    var bw = shellW / _ratio * k;
+    var bh = shellH / _ratio * k;
     // 画布比例在横屏必须取倒数：横屏模板 = 竖屏模板逆时针转 90°，
     // 竖屏选 9:16 → 横屏就是 16:9。否则横屏画布按竖屏比例算（宽高互换），
     // 壳在画布里只占很小一块 → 预览看着“横屏壳太小”
@@ -1435,11 +1523,39 @@ class _ComposeScreenState extends State<ComposeScreen>
   // ── 长截图：预览缓存 ──
   Future<Uint8List>? _longFuture;
   String _longKey = '';
+  /// 第一块（顶部 ≤6480 高）的 PNG：整张合成完成前先显示，预览秒出
+  Uint8List? _longFirstPng;
 
   /// 长截图模式用的壳模板：强制竖版、跟随当前配色
   /// （旧逻辑用 widget.template → 换色后仍是默认色；内屏原生横版模板在竖版基准生成前也会拿到横版壳）
   ShellTemplate get _longTemplate =>
       _landscape ? _portraitTemplate : _activeTemplate;
+
+  /// 【临时诊断】把长截图所用模板的标定几何、壳图真实像素、路径打到日志
+  Future<void> _logLongTemplateDiag(String tag) async {
+    try {
+      final t = _longTemplate;
+      var real = '?';
+      try {
+        final raf = await File(t.casePath).open();
+        final b = await raf.read(24);
+        await raf.close();
+        if (b.length >= 24 && b[0] == 0x89) {
+          int be(int i) =>
+              (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+          real = '${be(16)}x${be(20)}';
+        }
+      } catch (e) {
+        real = 'err:$e';
+      }
+      AppLog.i('[$tag] 长截图模板 id=${t.id} name=${t.name} '
+          '标定=${t.caseWidth}x${t.caseHeight} 壳图实际=$real '
+          '屏幕=${t.screenX},${t.screenY},${t.screenW}x${t.screenH} '
+          'r=${t.cornerR} transparent=${t.isTransparent} path=${t.casePath}');
+    } catch (e) {
+      AppLog.i('[$tag] 长截图模板诊断失败: $e');
+    }
+  }
 
   /// 进入「长截图」模式（手动切换，或选到长截图素材时自动进入）：
   /// 内容按屏幕孔宽等比、壳中段拉长，整张长图完整展示不变形；
@@ -1453,6 +1569,7 @@ class _ComposeScreenState extends State<ComposeScreen>
       _shellDy = 0;
     });
     _switchOrient(false);
+    _logLongTemplateDiag('进入长截图');
     if (notify) _toast('检测到长截图，已自动切换到「长截图」模式');
   }
 
@@ -1469,11 +1586,15 @@ class _ComposeScreenState extends State<ComposeScreen>
       bgBlurOn.toString(),
       bgBlurSigma.toStringAsFixed(1),
       ambientBgPath ?? '',
+      // 长截图画布大小（%）/ 导出画质参与缓存 key：设置改了要重算预览
+      _longCanvasPct.toString(),
+      gLongQuality.value,
     ].join('|');
     // 模糊滑杆拖动中：直接复用上一次结果，避免每帧触发一次完整合成（会卡死）
     if (gBlurDragging && _longFuture != null) return _longFuture!;
     if (_longFuture == null || key != _longKey) {
       _longKey = key;
+      _longFirstPng = null;
       _longFuture = LongshotComposer.compose(
         template: _longTemplate,
         contentPath: _imagePath!,
@@ -1482,7 +1603,12 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgMirror: _bgMirror,
         bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
-        shellRatio: 0.8,
+        shellRatio: _longShellRatio,
+        // 首块就绪先刷新预览（整张此时还在逐块合成）
+        onFirstTile: (tile) {
+          if (!mounted || _longKey != key) return;
+          setState(() => _longFirstPng = tile);
+        },
       );
     }
     return _longFuture!;
@@ -1509,7 +1635,10 @@ class _ComposeScreenState extends State<ComposeScreen>
             : FutureBuilder<Uint8List>(
                 future: _longBytes(),
                 builder: (context, snap) {
-                  if (!snap.hasData) {
+                  // 整张还在逐块合成时，先显示顶部第一块（≤6480 高），预览更快出来
+                  final full = snap.data;
+                  final shown = full ?? _longFirstPng;
+                  if (shown == null) {
                     return const Center(child: CircularProgressIndicator());
                   }
                   return TweenAnimationBuilder<double>(
@@ -1523,8 +1652,11 @@ class _ComposeScreenState extends State<ComposeScreen>
                         Positioned.fill(
                           child: SingleChildScrollView(
                             // 按宽度铺满 = 整张画布（含左右/上下安全边）
-                            child: Image.memory(snap.data!,
-                                fit: BoxFit.fitWidth),
+                            // cacheWidth：按预览宽度解码，避免整张 3 万像素高 PNG 全尺寸进内存
+                            child: Image.memory(shown,
+                                fit: BoxFit.fitWidth,
+                                cacheWidth: 720,
+                                gaplessPlayback: true),
                           ),
                         ),
                         Positioned(
@@ -1537,8 +1669,11 @@ class _ComposeScreenState extends State<ComposeScreen>
                               color: Colors.white.withValues(alpha: .85),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Text('↕ 上下滑动看完整画布',
-                                style: TextStyle(
+                            child: Text(
+                                full == null
+                                    ? '首块预览，完整画布合成中…'
+                                    : '↕ 上下滑动看完整画布',
+                                style: const TextStyle(
                                     fontSize: 10, color: Color(0xFF7A8398))),
                           ),
                         ),
@@ -1554,6 +1689,7 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// 导出长截图（PNG）
   Future<void> _exportLong() async {
     if (_imagePath == null) return;
+    await _logLongTemplateDiag('导出长截图');
     await _prepareExportTemplate();
     if (!mounted) return;
     await ensureAmbientBackground();
@@ -1571,7 +1707,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgMirror: _bgMirror,
         bgBlur: _effectiveBgBlur,
         bgBlurSigma: bgBlurSigma * 0.6,
-        shellRatio: 0.8,
+        shellRatio: _longShellRatio,
       );
       final store = ExportStore();
       final dir = await store.outputsDir();
@@ -1583,14 +1719,17 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: name,
         path: f.path,
-        resLabel: '长截图',
+        resLabel: '长截图 · ${imageQualityLabel(gLongQuality.value)}',
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: '',
         type: 'image',
       ));
       final granted = await Gal.requestAccess(toAlbum: false);
       if (!granted) {
-        _toast('已保存到作品；未获得相册权限，可在导出结果页重试保存');
+        if (mounted) {
+          showSaveToast(context,
+              kind: SaveToastKind.error, message: '已存到作品，未获得相册权限');
+        }
       } else {
         await Gal.putImage(f.path, album: 'ShellVideo');
       }
@@ -1601,14 +1740,18 @@ class _ComposeScreenState extends State<ComposeScreen>
         _done = true;
         _donePath = f.path;
       });
-      AppLog.i('长截图导出: ${f.path} (${bytes.length} 字节)');
+      final (ow, oh) = pngSizeOf(bytes);
+      AppLog.i('长截图导出: ${f.path} (${bytes.length} 字节) 输出=${ow}x$oh');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _composing = false;
         _progress = 0;
       });
-      _toast('长截图导出失败: $e');
+      if (mounted) {
+        showSaveToast(context,
+            kind: SaveToastKind.error, message: '长截图导出失败: $e');
+      }
     }
   }
 
@@ -1873,12 +2016,16 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// 方向与画布比例内容（无外框）
   Widget _buildOrientRatioInner() {
     final portrait = !_landscape;
-    // 顺序固定（不随方向变化）
-    const labels = ['9:16', '3:4', '4:3', '1:1', '16:9', 'A4', 'A4横', '自定义'];
+    // 顺序固定（不随方向变化）；A4 已换成「自定义」比例按钮（点击输入宽:高）
+    const labels = ['9:16', '3:4', '4:3', '1:1', '16:9', '自定义'];
     const ratios = [
       9 / 16, 3 / 4, 4 / 3, 1 / 1,
-      16 / 9, 1 / 1.414, 1.414 / 1, -1.0 /* 自定义 */
+      16 / 9, -1.0 /* 自定义 */
     ];
+    final presetOn = [
+      for (final r in ratios) r > 0 && (_canvasRatio - r).abs() < 0.02
+    ];
+    final anyPresetOn = presetOn.any((e) => e);
 
     Widget orientBtn(String label, IconData icon, bool on, VoidCallback tap) {
       return GestureDetector(
@@ -1917,28 +2064,14 @@ class _ComposeScreenState extends State<ComposeScreen>
     }
 
     Widget ratioBtn(int i) {
-      // 第 8 个 = 自定义比例
-      if (ratios[i] < 0) {
-        return GestureDetector(
-          onTap: _composing ? null : _pickCustomRatio,
-          child: Container(
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF2F4F8),
-              borderRadius: BorderRadius.circular(19),
-            ),
-            child: Text(labels[i],
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textSub)),
-          ),
-        );
-      }
-      final on = (_canvasRatio - ratios[i]).abs() < 0.02;
+      // 第 6 个 = 自定义比例（宽 : 高 弹窗输入）；当前比例不等于任何预设时高亮
+      final isCustom = ratios[i] < 0;
+      final on = isCustom ? !anyPresetOn : presetOn[i];
       return GestureDetector(
-        onTap: _composing ? null : () => _pickCanvasRatio(ratios[i]),
+        key: isCustom ? const Key('ratio-custom-btn') : null,
+        onTap: _composing
+            ? null
+            : (isCustom ? _pickCustomRatio : () => _pickCanvasRatio(ratios[i])),
         child: Container(
           height: 38,
           alignment: Alignment.center,
@@ -2886,14 +3019,18 @@ class _ComposeScreenState extends State<ComposeScreen>
   String get _backgroundFfmpegColor =>
       Composer.colorToFfmpeg(_effectiveBgColor.toARGB32());
 
-  /// 视频导出的画质标签（与「导出默认设置」的画质档位一致）
-  String _videoQualityLabel() => _quality == Quality.original
-      ? (_info?.resolutionLabel ?? '原图')
-      : switch (_quality) {
-          Quality.p1080 => '1080P',
-          Quality.p720 => '720P',
-          Quality.original => (_info?.resolutionLabel ?? '原图'),
-        };
+  /// 视频导出的画质标签（与「视频导出设置」的画质档位一致）
+  /// [q] 缺省用视频画质；实况导出传 _liveQuality
+  String _videoQualityLabel([Quality? q]) {
+    final v = q ?? _quality;
+    return v == Quality.original
+        ? (_info?.resolutionLabel ?? '原图')
+        : switch (v) {
+            Quality.p1080 => '1080P',
+            Quality.p720 => '720P',
+            Quality.original => (_info?.resolutionLabel ?? '原图'),
+          };
+  }
 
   Future<void> _exportImage() async {
     // 长截图模式：走长截图合成
@@ -2937,9 +3074,10 @@ class _ComposeScreenState extends State<ComposeScreen>
             : _effectiveBgImageScale,
         bgDx: _effectiveBgDx,
         bgDy: _effectiveBgDy,
-        ratio: _ratio,
+        ratio: _exportRatio,
         canvasRatio: _canvasRatio,
             contentStretch: gContentFit.value == 'stretch',
+        imageQuality: gImageQuality.value,
           );
 
       final now = DateTime.now();
@@ -2947,7 +3085,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: name,
         path: out,
-        resLabel: '原图',
+        resLabel: imageQualityLabel(gImageQuality.value),
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: '',
         type: 'image',
@@ -2967,7 +3105,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _composing = false;
         _progressText = '失败';
       });
-      _toast('导出失败: $e');
+      // 失败提示只保留「合成失败详情」对话框，不再叠一条黑色 toast
       _showFailLog(e);
     }
   }
@@ -3003,10 +3141,13 @@ class _ComposeScreenState extends State<ComposeScreen>
 
       AppLog.i('导出 shellDx=${_shellDx.toStringAsFixed(1)} shellDy=${_shellDy.toStringAsFixed(1)} ratio=$_ratio template=${_activeTemplate.name}');
       await Composer.composeTransparent(
-        shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality),
+        shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality, _exportRatio, _canvasRatio),
         contentQuarterTurns: _contentTurns,
-        shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality),
-        template: await Composer.videoTemplate(_activeTemplate, quality: _quality),
+        shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality, _exportRatio, _canvasRatio),
+        template: await Composer.videoTemplate(_activeTemplate,
+            quality: _quality,
+            ratio: _exportRatio,
+            canvasRatio: _canvasRatio),
         contentPath: content,
         outputPath: out,
         isVideo: isVideo,
@@ -3021,9 +3162,10 @@ class _ComposeScreenState extends State<ComposeScreen>
             : _effectiveBgImageScale,
         bgDx: _effectiveBgDx,
         bgDy: _effectiveBgDy,
-        ratio: _ratio,
+        ratio: _exportRatio,
         canvasRatio: _canvasRatio,
         quality: _quality,
+        imageQuality: isVideo ? 'original' : gImageQuality.value,
         hardware: _hardware,
         fpsOverride: _fpsOverride,
         info: _info,
@@ -3048,7 +3190,9 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: name,
         path: out,
-        resLabel: isVideo ? _videoQualityLabel() : '原图',
+        resLabel: isVideo
+            ? _videoQualityLabel()
+            : imageQualityLabel(gImageQuality.value),
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: isVideo ? (_info?.durationLabel ?? '') : '',
         type: isVideo ? 'video' : 'image',
@@ -3068,7 +3212,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _composing = false;
         _progressText = '失败';
       });
-      _toast('导出失败: $e');
+      // 失败提示只保留「合成失败详情」对话框，不再叠一条黑色 toast
       _showFailLog(e);
     }
   }
@@ -3105,10 +3249,13 @@ class _ComposeScreenState extends State<ComposeScreen>
 
       if (_activeTemplate.isTransparent) {
         await Composer.composeTransparent(
-          shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality),
+          shellDx: _shellDx * Composer.qFor(_activeTemplate, _liveQuality, _exportRatio, _canvasRatio),
         contentQuarterTurns: _contentTurns,
-          shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality),
-          template: await Composer.videoTemplate(_activeTemplate, quality: _quality),
+          shellDy: _shellDy * Composer.qFor(_activeTemplate, _liveQuality, _exportRatio, _canvasRatio),
+          template: await Composer.videoTemplate(_activeTemplate,
+            quality: _liveQuality,
+            ratio: _exportRatio,
+            canvasRatio: _canvasRatio),
           contentPath: _videoPath,
           outputPath: out,
           isVideo: true,
@@ -3129,11 +3276,11 @@ class _ComposeScreenState extends State<ComposeScreen>
             : _effectiveBgImageScale,
           bgDx: _effectiveBgDx,
           bgDy: _effectiveBgDy,
-          ratio: _ratio,
+          ratio: _exportRatio,
           canvasRatio: _canvasRatio,
-          quality: _quality,
-          hardware: _hardware,
-          fpsOverride: _fpsOverride,
+          quality: _liveQuality,
+          hardware: _liveHardware,
+          fpsOverride: _liveFps,
           info: _info,
           onProgress: (pct, speed) {
             if (!mounted) return;
@@ -3152,10 +3299,13 @@ class _ComposeScreenState extends State<ComposeScreen>
         );
       } else {
         await Composer.composeVideo(
-          shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality),
+          shellDx: _shellDx * Composer.qFor(_activeTemplate, _liveQuality, _exportRatio, _canvasRatio),
         contentQuarterTurns: _contentTurns,
-          shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality),
-          template: await Composer.videoTemplate(_activeTemplate, quality: _quality),
+          shellDy: _shellDy * Composer.qFor(_activeTemplate, _liveQuality, _exportRatio, _canvasRatio),
+          template: await Composer.videoTemplate(_activeTemplate,
+            quality: _liveQuality,
+            ratio: _exportRatio,
+            canvasRatio: _canvasRatio),
           videoPath: _videoPath!,
           info: _info!,
           outputPath: out,
@@ -3167,7 +3317,7 @@ class _ComposeScreenState extends State<ComposeScreen>
               ? 0
               : ((_liveTrim!.endMs - _liveTrim!.startMs) / 1000)
                   .clamp(0.0, 600.0),
-          hardware: _hardware,
+          hardware: _liveHardware,
           landscape: _landscape,
         bgImagePath: _effectiveBgImagePath,
         bgBlur: _effectiveBgBlur,
@@ -3178,9 +3328,9 @@ class _ComposeScreenState extends State<ComposeScreen>
             : _effectiveBgImageScale,
         bgDx: _effectiveBgDx,
         bgDy: _effectiveBgDy,
-          quality: _quality,
-          fpsOverride: _fpsOverride,
-          ratio: _ratio,
+          quality: _liveQuality,
+          fpsOverride: _liveFps,
+          ratio: _exportRatio,
           canvasRatio: _canvasRatio,
           onProgress: (pct, speed) {
             if (!mounted) return;
@@ -3214,7 +3364,11 @@ class _ComposeScreenState extends State<ComposeScreen>
           : ((_liveTrim!.coverMs - _liveTrim!.startMs) / 1000)
               .clamp(0.0, 590.0);
       await Composer.extractFrame(
-          videoPath: out, outputPath: cover, atSecond: coverAt);
+          videoPath: out,
+          outputPath: cover,
+          atSecond: coverAt,
+          // 实况「图片输出画质」：封面帧按长边封顶（只缩不放）
+          maxEdge: imageQualityMaxEdge(_liveImageQuality));
 
       // 打包动态照片（OPPO 变体）
       if (!mounted) return;
@@ -3244,7 +3398,9 @@ class _ComposeScreenState extends State<ComposeScreen>
         id: '${now.millisecondsSinceEpoch}',
         name: p.basename(motion),
         path: motion,
-        resLabel: _videoQualityLabel(),
+        resLabel: imageQualityLabel(_liveImageQuality) == '原画质'
+            ? _videoQualityLabel(_liveQuality)
+            : '图片 ${imageQualityLabel(_liveImageQuality)} · 视频 ${_videoQualityLabel(_liveQuality)}',
         timeLabel: '${_dayLabel(now)} ${_hm(now)}',
         durLabel: _info!.durationLabel,
         type: 'image',
@@ -3264,7 +3420,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _composing = false;
         _progressText = '失败';
       });
-      _toast('实况导出失败: $e');
+      // 失败提示只保留「合成失败详情」对话框，不再叠一条黑色 toast
       _showFailLog(e);
     }
   }
@@ -3294,10 +3450,13 @@ class _ComposeScreenState extends State<ComposeScreen>
 
       AppLog.i('导出 shellDx=${_shellDx.toStringAsFixed(1)} shellDy=${_shellDy.toStringAsFixed(1)} ratio=$_ratio template=${_activeTemplate.name}');
       await Composer.composeVideo(
-        shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality),
+        shellDx: _shellDx * Composer.qFor(_activeTemplate, _quality, _exportRatio, _canvasRatio),
         contentQuarterTurns: _contentTurns,
-        shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality),
-        template: await Composer.videoTemplate(_activeTemplate, quality: _quality),
+        shellDy: _shellDy * Composer.qFor(_activeTemplate, _quality, _exportRatio, _canvasRatio),
+        template: await Composer.videoTemplate(_activeTemplate,
+            quality: _quality,
+            ratio: _exportRatio,
+            canvasRatio: _canvasRatio),
         videoPath: _videoPath!,
         info: _info!,
         outputPath: out,
@@ -3316,7 +3475,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         bgDy: _effectiveBgDy,
         quality: _quality,
         fpsOverride: _fpsOverride,
-        ratio: _ratio,
+        ratio: _exportRatio,
         canvasRatio: _canvasRatio,
         onProgress: (pct, speed) {
           if (!mounted) return;
@@ -3360,7 +3519,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _composing = false;
         _progressText = '失败';
       });
-      _toast('导出失败: $e');
+      // 失败提示只保留「合成失败详情」对话框，不再叠一条黑色 toast
       _showFailLog(e);
     }
   }

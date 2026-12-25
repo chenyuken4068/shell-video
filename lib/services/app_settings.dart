@@ -19,6 +19,19 @@ class AppSettings {
   String contentFit; // 画面合成方式：cover = 等比裁切（默认）/ stretch = 拉伸贴合
   String themeMode; // 背景模式：light = 白色（默认）/ dark = 黑色 / system = 跟随系统
   String updateSource; // 版本更新源：proxy = 国内代理（默认）/ direct = GitHub 直连
+  /// 画布大小（相对壳宽的百分比，100~125，每 5 一档；默认 125 = 原固定系数）
+  int canvasVideo; // 视频合成画布
+  int canvasImage; // 图片合成画布
+  int canvasLive; // 实况合成画布
+  int canvasLong; // 长截图合成画布
+  /// 图片导出画质：original = 原画质（默认）/ 4k / 2k / 1080p
+  String imageQuality; // 普通图片（含透明壳图片）导出画质
+  String longQuality; // 长截图导出画质
+  /// 实况导出设置（与视频/图片导出设置相互独立）
+  String liveImageQuality; // 实况图片（封面帧）输出画质：original / 4k / 2k / 1080p
+  Quality liveQuality; // 实况视频输出画质
+  int liveFps; // 实况导出帧率；0 = 原帧率
+  bool liveHardware; // 实况编码方式
   List<String> tplGroups; // 模板库分组顺序（空 = 用内置默认顺序）
   List<String> tplHidden; // 模板库被隐藏的分组
 
@@ -39,6 +52,16 @@ class AppSettings {
     this.contentFit = 'cover',
     this.themeMode = 'light',
     this.updateSource = 'proxy',
+    this.canvasVideo = 125,
+    this.canvasImage = 125,
+    this.canvasLive = 125,
+    this.canvasLong = 125,
+    this.imageQuality = 'original',
+    this.longQuality = 'original',
+    this.liveImageQuality = 'original',
+    this.liveQuality = Quality.original,
+    this.liveFps = 0,
+    this.liveHardware = true,
     this.tplGroups = const [],
     this.tplHidden = const [],
     this.homeOrder = const [],
@@ -57,6 +80,16 @@ class AppSettings {
     String? contentFit,
     String? themeMode,
     String? updateSource,
+    int? canvasVideo,
+    int? canvasImage,
+    int? canvasLive,
+    int? canvasLong,
+    String? imageQuality,
+    String? longQuality,
+    Quality? liveQuality,
+    String? liveImageQuality,
+    int? liveFps,
+    bool? liveHardware,
     List<String>? tplGroups,
     List<String>? tplHidden,
     List<String>? homeOrder,
@@ -73,6 +106,16 @@ class AppSettings {
         contentFit: contentFit ?? this.contentFit,
         themeMode: themeMode ?? this.themeMode,
         updateSource: updateSource ?? this.updateSource,
+        canvasVideo: canvasVideo ?? this.canvasVideo,
+        canvasImage: canvasImage ?? this.canvasImage,
+        canvasLive: canvasLive ?? this.canvasLive,
+        canvasLong: canvasLong ?? this.canvasLong,
+        imageQuality: imageQuality ?? this.imageQuality,
+        longQuality: longQuality ?? this.longQuality,
+        liveQuality: liveQuality ?? this.liveQuality,
+        liveImageQuality: liveImageQuality ?? this.liveImageQuality,
+        liveFps: liveFps ?? this.liveFps,
+        liveHardware: liveHardware ?? this.liveHardware,
         tplGroups: tplGroups ?? this.tplGroups,
         tplHidden: tplHidden ?? this.tplHidden,
         homeOrder: homeOrder ?? this.homeOrder,
@@ -88,6 +131,14 @@ class AppSettings {
   String get hardwareLabel => hardware ? '硬件加速' : '软件编码';
   String get fpsLabel => fps <= 0 ? '原帧率' : '${fps}fps';
   String get autoSaveBgLabel => autoSaveBg ? '自动留存' : '不留存';
+  String get liveQualityLabel => switch (liveQuality) {
+        Quality.original => '原画质',
+        Quality.p1080 => '1080P',
+        Quality.p720 => '720P',
+      };
+  String get liveHardwareLabel => liveHardware ? '硬件加速' : '软件编码';
+  String get liveFpsLabel => liveFps <= 0 ? '原帧率' : '${liveFps}fps';
+  String get liveImageQualityLabel => imageQualityLabel(liveImageQuality);
   String get autoPickBgLabel => autoPickBg ? '自动取色' : '关闭';
   String get themeModeLabel => switch (themeMode) {
         'dark' => '黑色',
@@ -106,6 +157,16 @@ class AppSettings {
         'contentFit': contentFit,
         'themeMode': themeMode,
         'updateSource': updateSource,
+        'canvasVideo': canvasVideo,
+        'canvasImage': canvasImage,
+        'canvasLive': canvasLive,
+        'canvasLong': canvasLong,
+        'imageQuality': imageQuality,
+        'longQuality': longQuality,
+        'liveQuality': liveQuality.name,
+        'liveImageQuality': liveImageQuality,
+        'liveFps': liveFps,
+        'liveHardware': liveHardware,
         'tplGroups': tplGroups,
         'tplHidden': tplHidden,
     'homeOrder': homeOrder,
@@ -123,6 +184,17 @@ class AppSettings {
         contentFit: j['contentFit'] as String? ?? 'cover',
         themeMode: j['themeMode'] as String? ?? 'light',
         updateSource: j['updateSource'] as String? ?? 'proxy',
+        canvasVideo: normCanvasSize(j['canvasVideo']),
+        canvasImage: normCanvasSize(j['canvasImage']),
+        canvasLive: normCanvasSize(j['canvasLive']),
+        canvasLong: normCanvasSize(j['canvasLong']),
+        imageQuality: normImageQuality(j['imageQuality']),
+        longQuality: normImageQuality(j['longQuality']),
+        liveQuality:
+            Quality.values.asNameMap()[j['liveQuality']] ?? Quality.original,
+        liveImageQuality: normImageQuality(j['liveImageQuality']),
+        liveFps: (j['liveFps'] as num?)?.toInt() ?? 0,
+        liveHardware: j['liveHardware'] as bool? ?? true,
         tplGroups:
             (j['tplGroups'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         tplHidden:
@@ -162,6 +234,67 @@ class SettingsStore {
     await f.writeAsString(jsonEncode(s.toJson()), flush: true);
   }
 }
+
+/// 画布大小可选档位（壳宽百分比）：100%~125%，每 5% 一档
+const List<int> kCanvasSizeSteps = [100, 105, 110, 115, 120, 125];
+
+/// 画布大小默认值（125% = 原固定系数）
+const int kCanvasSizeDefault = 125;
+
+/// 把任意读入值规整到合法档位（容错：非档位值回退默认 125）
+int normCanvasSize(dynamic v) {
+  final n = (v is num) ? v.round() : kCanvasSizeDefault;
+  return kCanvasSizeSteps.contains(n) ? n : kCanvasSizeDefault;
+}
+
+/// 图片导出画质档位（值 / 显示名）
+const List<(String, String)> kImageQualitySteps = [
+  ('original', '原画质'),
+  ('4k', '4K'),
+  ('2k', '2K'),
+  ('1080p', '1080P'),
+];
+
+/// 规整图片画质值（非法值回退原画质）
+String normImageQuality(dynamic v) {
+  final s = v?.toString() ?? 'original';
+  return kImageQualitySteps.any((e) => e.$1 == s) ? s : 'original';
+}
+
+/// 图片导出画质显示名
+String imageQualityLabel(String v) {
+  for (final e in kImageQualitySteps) {
+    if (e.$1 == v) return e.$2;
+  }
+  return '原画质';
+}
+
+/// 普通图片画质对应的成品「长边」上限（像素）；原画质 = 0 不限制
+int imageQualityMaxEdge(String v) => switch (v) {
+      '4k' => 3840,
+      '2k' => 2560,
+      '1080p' => 1920,
+      _ => 0,
+    };
+
+/// 长截图画质对应的画布「宽」上限（像素）；原画质 = 0 不限制
+/// （长截图高度动辄几万，按宽度封顶才有意义：1080P≈手机截屏宽，2K/4K 依次加宽）
+int longQualityMaxWidth(String v) => switch (v) {
+      '4k' => 2160,
+      '2k' => 1440,
+      '1080p' => 1080,
+      _ => 0,
+    };
+
+/// 图片导出画质（全局；设置页改、合成台读）
+final ValueNotifier<String> gImageQuality = ValueNotifier<String>('original');
+final ValueNotifier<String> gLongQuality = ValueNotifier<String>('original');
+
+/// 合成画布大小（全局；设置页改、合成台读）——100~125，单位 %
+final ValueNotifier<int> gCanvasVideo = ValueNotifier<int>(kCanvasSizeDefault);
+final ValueNotifier<int> gCanvasImage = ValueNotifier<int>(kCanvasSizeDefault);
+final ValueNotifier<int> gCanvasLive = ValueNotifier<int>(kCanvasSizeDefault);
+final ValueNotifier<int> gCanvasLong = ValueNotifier<int>(kCanvasSizeDefault);
 
 /// 自动取色开关（我的 → 通用设置）
 final ValueNotifier<bool> gAutoPickBg = ValueNotifier<bool>(true);

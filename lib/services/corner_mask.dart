@@ -8,8 +8,9 @@ import 'package:path_provider/path_provider.dart';
 /// 生成屏幕区域的圆角遮罩（白色=屏幕内，黑色=圆角外）
 class CornerMask {
   /// 生成并缓存圆角遮罩 PNG，返回路径
-  /// 圆弧统一向外扩 5px（直边不动）：R 值算偏小时少裁一点，防白边；
-  /// 溢出由外壳盖住（普通台外壳最后画，透明台也改为外壳最后画）
+  /// ⚠️ 用户指定算法：圆弧统一向外扩 5px（fillCircle 整数像素二值硬边，边角有锯齿感属预期），
+  /// 非用户要求不要改动遮罩生成方式（不要加抗锯齿、不要改外扩量）。
+  /// R 值算偏小时少裁一点，防白边；溢出由外壳盖住（普通台外壳最后画，透明台也改为外壳最后画）
   /// r = 左侧圆角；r2 = 右侧圆角（D 型屏，缺省同 r）
   static Future<String> ensure(int w, int h, int r, [int? r2]) async {
     final rL = r.clamp(0, w ~/ 2);
@@ -17,7 +18,11 @@ class CornerMask {
     final cache = await getTemporaryDirectory();
     final dir = Directory(p.join(cache.path, 'masks'));
     await dir.create(recursive: true);
-    const o = 0; // 严格按 r 裁切，不外扩（外扩会让右侧圆角漏到边框上）
+    // ⚠️ 用户指定算法：圆角遮罩统一用 img.fillCircle 按整数像素填充成 0/255 二值硬边，
+    // 圆角外扩 5px（o = 5），直边不动，溢出由外壳盖住。
+    // 整数像素填充的边角会有锯齿感 —— 这是用户明确接受的效果，**不是用户要求修改时不要改**
+    // （不要换成超采样/抗锯齿灰度遮罩，也不要改 o 的值）。
+    const o = 5;
     final path = p.join(dir.path, 'mask_${w}x${h}_r${rL}_r${rR}_o$o.png');
     if (await File(path).exists()) return path;
 
@@ -44,6 +49,7 @@ class CornerMask {
   /// 横屏（竖屏模板逆时针转 90° 后）：圆角变成【上边 / 下边】两组 ——
   /// 原右边大圆角转到上边（rTop），原左边小圆角转到下边（rBottom）。
   /// 与 [ensure] 的左右分不同，这里上边两角用 rTop，下边两角用 rBottom。
+  /// ⚠️ 同样为 fillCircle 整数像素二值硬边（边角锯齿感属预期，非用户要求不要改成抗锯齿）。
   static Future<String> ensureTopBottom(
       int w, int h, int rTop, int rBottom) async {
     final rT = rTop.clamp(0, h ~/ 2);

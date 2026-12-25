@@ -27,6 +27,7 @@ import '../services/shared_view.dart';
 
 import '../widgets/anchored_glass_menu.dart';
 import '../widgets/glass_top_bar.dart';
+import '../widgets/media_card.dart' show SaveToastKind, showSaveToast;
 import '../widgets/main_shell.dart' show gTplGroups, gTplHidden;
 import '../widgets/group_bar.dart';
 import '../widgets/pad_util.dart';
@@ -512,53 +513,17 @@ List<String> get _chips {
     return null;
   }
 
-  /// 未下载高清模板的悬浮提示（样式同图库保存成功）
+  /// 未下载高清模板的悬浮提示（图库保存同款玻璃胶囊，普通提示 → 黑色字）
   void _hdHint(_Model m) {
     final busy = HdTemplates.progressOf(m.templateId) != null;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-          duration: const Duration(seconds: 2),
-          content: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.text.withValues(alpha: .88),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: .18)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .18),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(busy ? Icons.downloading_rounded : Icons.download_rounded,
-                    size: 18, color: Colors.white),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    busy
-                        ? '「${m.fullName}」高清模板下载中…'
-                        : '「${m.fullName}」还未下载，点右侧下载键下载',
-                    style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
+    showSaveToast(
+      context,
+      kind: SaveToastKind.info,
+      icon: busy ? Icons.downloading_rounded : Icons.download_rounded,
+      message: busy
+          ? '「${m.fullName}」高清模板下载中…'
+          : '「${m.fullName}」还未下载，点右侧下载键下载',
+    );
   }
 
 
@@ -807,11 +772,18 @@ List<String> get _chips {
 
       if (!mounted) return;
 
-      if (saved != null) _toast('已保存: ${p.basename(saved)}');
+      if (saved != null) {
+        showSaveToast(context,
+            kind: SaveToastKind.success,
+            message: '已保存: ${p.basename(saved)}');
+      }
 
     } catch (e) {
 
-      if (mounted) _toast('保存失败: $e');
+      if (mounted) {
+        showSaveToast(context,
+            kind: SaveToastKind.error, message: '保存失败: $e');
+      }
 
     }
 

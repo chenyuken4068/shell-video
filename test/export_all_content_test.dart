@@ -273,6 +273,88 @@ void main() {
       expect(load.contains('_quality = s.quality;'), isTrue);
       expect(load.contains('_hardware = s.hardware;'), isTrue);
       expect(load.contains('_fpsOverride = s.fps;'), isTrue);
+      // 实况导出设置独立读取
+      expect(load.contains('_liveQuality = s.liveQuality;'), isTrue);
+      expect(load.contains('_liveHardware = s.liveHardware;'), isTrue);
+      expect(load.contains('_liveFps = s.liveFps;'), isTrue);
+    });
+
+    test('合成台内进设置改画质返回后会重新读取（否则导出仍是旧画质）', () {
+      final tap = RegExp(r'await openSettingsPage\(context\);[\s\S]{0,200}?setState')
+          .firstMatch(compose)!
+          .group(0)!;
+      expect(tap.contains('await _loadDefaults();'), isTrue);
+    });
+
+    test('设置页拆分：视频 / 图片 / 实况三个导出设置；画面合成与自动留存在一级界面', () {
+      var d = Directory.current;
+      while (!File('${d.path}/pubspec.yaml').existsSync() && d.parent.path != d.parent) {
+        d = d.parent;
+      }
+      final me = File('${d.path}/lib/screens/me_screen.dart').readAsStringSync();
+      expect('视频导出设置'.allMatches(me).length, greaterThanOrEqualTo(2)); // 入口 + 子页标题
+      expect('图片导出设置'.allMatches(me).length, greaterThanOrEqualTo(2));
+      expect('实况导出设置'.allMatches(me).length, greaterThanOrEqualTo(2));
+      expect(me.contains("'select-live-quality'"), isTrue);
+      expect(me.contains("'select-live-fps'"), isTrue);
+      expect(me.contains("'select-live-hardware'"), isTrue);
+      // 画面合成、自动留存只在一级界面出现一次，不再出现在导出设置正文里
+      expect(RegExp(r"Key\('select-content-fit'\)").allMatches(me).length, 1);
+      expect(RegExp(r"Key\('switch-auto-save-bg'\)").allMatches(me).length, 1);
+      final body = RegExp(r'class _ExportSettingsBodyState[\s\S]*?\n\}\n')
+          .firstMatch(me)!
+          .group(0)!;
+      expect(body.contains('画面合成'), isFalse);
+      expect(body.contains('自动留存'), isFalse);
+      expect(body.contains('select-content-fit'), isFalse);
+      expect(body.contains('switch-auto-save-bg'), isFalse);
+    });
+
+    test('实况导出设置独立存取（JSON 往返）', () {
+      final s = AppSettings(
+        liveImageQuality: '2k',
+        liveQuality: Quality.p720,
+        liveFps: 60,
+        liveHardware: false,
+      );
+      final j = s.toJson();
+      final r = AppSettings.fromJson(j);
+      expect(r.liveImageQuality, '2k');
+      expect(r.liveQuality, Quality.p720);
+      expect(r.liveFps, 60);
+      expect(r.liveHardware, isFalse);
+      // 不影响视频/图片导出设置
+      expect(r.quality, Quality.original);
+      expect(r.fps, 0);
+      expect(r.hardware, isTrue);
+      expect(r.imageQuality, 'original');
+      expect(r.longQuality, 'original');
+      expect(AppSettings().liveQualityLabel, '原画质');
+      expect(AppSettings().liveImageQualityLabel, '原画质');
+      expect(s.liveQualityLabel, '720P');
+      expect(s.liveImageQualityLabel, '2K');
+      expect(s.liveFpsLabel, '60fps');
+      expect(s.liveHardwareLabel, '软件编码');
+    });
+
+    test('实况导出设置子页：图片输出画质 + 视频输出画质 + 帧率 + 编码；封面帧按图片画质封顶', () {
+      var d = Directory.current;
+      while (!File('${d.path}/pubspec.yaml').existsSync() && d.parent.path != d.parent) {
+        d = d.parent;
+      }
+      final me = File('${d.path}/lib/screens/me_screen.dart').readAsStringSync();
+      expect(me.contains("Key('select-live-image-quality')"), isTrue);
+      expect(me.contains("label: '图片输出画质'"), isTrue);
+      expect(me.contains("label: '视频输出画质'"), isTrue);
+      final load = RegExp(r'Future<void> _loadDefaults\(\) async \{[\s\S]*?\n  \}')
+          .firstMatch(compose)!
+          .group(0)!;
+      expect(load.contains('_liveImageQuality = s.liveImageQuality;'), isTrue);
+      // 实况封面帧抽帧带 maxEdge，值来自 _liveImageQuality
+      final live = RegExp(r'Future<void> _exportLive\(\) async \{[\s\S]*?\n  \}')
+          .firstMatch(compose)!
+          .group(0)!;
+      expect(live.contains('maxEdge: imageQualityMaxEdge(_liveImageQuality)'), isTrue);
     });
 
     test('普通视频 + 实况（抠图）：均传入画质 / 硬件加速 / 帧率 / 画面合成 / 白底', () {
@@ -280,15 +362,15 @@ void main() {
           .allMatches(compose)
           .map((m) => m.group(0)!)
           .toList();
-      expect(calls.length, 2); // 普通视频、实况（抠图模板）
+      expect(calls.length, 2); // 普通视频（视频导出设置）、实况（实况导出设置）
       for (final c in calls) {
         expect(c.contains('background: _backgroundFfmpegColor'), isTrue);
         expect(c.contains("contentStretch: gContentFit.value == 'stretch'"), isTrue);
-        expect(c.contains('hardware: _hardware'), isTrue);
-        expect(c.contains('quality: _quality'), isTrue);
-        expect(c.contains('fpsOverride: _fpsOverride'), isTrue);
         expect(c.contains('bgImagePath: _effectiveBgImagePath'), isTrue);
       }
+      // 普通视频走视频导出设置；实况走独立的实况导出设置
+      expect(calls.where((c) => c.contains('quality: _quality') && c.contains('hardware: _hardware') && c.contains('fpsOverride: _fpsOverride')).length, 1);
+      expect(calls.where((c) => c.contains('quality: _liveQuality') && c.contains('hardware: _liveHardware') && c.contains('fpsOverride: _liveFps')).length, 1);
     });
 
     test('透明视频 / 透明图片 / 透明实况：均传入画质 / 硬件加速 / 帧率 / 画面合成', () {
@@ -296,15 +378,14 @@ void main() {
           .allMatches(compose)
           .map((m) => m.group(0)!)
           .toList();
-      expect(calls.length, 2); // 透明图片+视频、透明实况
+      expect(calls.length, 2); // 透明图片+视频（视频导出设置）、透明实况（实况导出设置）
       for (final c in calls) {
         expect(c.contains("contentStretch: gContentFit.value == 'stretch'"), isTrue,
             reason: '透明导出漏传画面合成设置');
-        expect(c.contains('hardware: _hardware'), isTrue);
-        expect(c.contains('quality: _quality'), isTrue);
-        expect(c.contains('fpsOverride: _fpsOverride'), isTrue);
         expect(c.contains('bgColor: _effectiveBgColor.toARGB32()'), isTrue);
       }
+      expect(calls.where((c) => c.contains('quality: _quality') && c.contains('hardware: _hardware') && c.contains('fpsOverride: _fpsOverride')).length, 1);
+      expect(calls.where((c) => c.contains('quality: _liveQuality') && c.contains('hardware: _liveHardware') && c.contains('fpsOverride: _liveFps')).length, 1);
     });
 
     test('图片导出：使用画面合成与白底，不套用视频帧率 / 硬件编码', () {

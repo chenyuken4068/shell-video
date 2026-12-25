@@ -60,8 +60,71 @@ class AppLog {
         '${now.minute.toString().padLeft(2, '0')}'
         '${now.second.toString().padLeft(2, '0')}.txt';
     final f = File(p.join(dir.path, name));
-    await f.writeAsString(_lines.join('\n'), flush: true);
+    String extra = '';
+    try {
+      extra = await _debugTemplateDump();
+    } catch (e) {
+      extra = '\n[模板诊断导出失败] $e\n';
+    }
+    await f.writeAsString('${_lines.join('\n')}\n$extra', flush: true);
     return f.path;
+  }
+
+  /// 【临时诊断】导出日志时附带 App 本地 templates.json 与已下载 HD 壳图的实际像素尺寸，
+  /// 用于排查「标定几何与壳图分辨率不一致导致长截图只剩一半」的问题。
+  static Future<String> _debugTemplateDump() async {
+    final b = StringBuffer();
+    final docs = await getApplicationDocumentsDirectory();
+    b.writeln('\n===== 本地标定数据 templates.json（临时诊断导出）=====');
+    final idx = File(p.join(
+        docs.path, 'shell_video_app', 'templates', 'templates.json'));
+    b.writeln('path: ${idx.path}');
+    if (await idx.exists()) {
+      b.writeln(await idx.readAsString());
+    } else {
+      b.writeln('(templates.json 不存在)');
+    }
+    b.writeln('\n===== 已下载 HD 壳图（实际像素尺寸）=====');
+    final hdRoot = Directory(p.join(docs.path, 'hd_templates'));
+    if (await hdRoot.exists()) {
+      await for (final e in hdRoot.list(recursive: true)) {
+        if (e is! File) continue;
+        if (!e.path.toLowerCase().endsWith('.png')) continue;
+        final sz = _pngSizeOf(e);
+        b.writeln('${e.path}  =>  ${sz ?? "读取失败"}  (${await e.length()} bytes)');
+      }
+    } else {
+      b.writeln('(hd_templates 目录不存在)');
+    }
+    // 模板目录里的壳图文件也列一下（自定义/旧内置模板）
+    final tplRoot = Directory(p.join(docs.path, 'shell_video_app', 'templates'));
+    b.writeln('\n===== templates 目录壳图文件 =====');
+    if (await tplRoot.exists()) {
+      await for (final e in tplRoot.list(recursive: true)) {
+        if (e is! File) continue;
+        if (!e.path.toLowerCase().endsWith('.png')) continue;
+        final sz = _pngSizeOf(e);
+        b.writeln('${e.path}  =>  ${sz ?? "读取失败"}  (${await e.length()} bytes)');
+      }
+    }
+    return b.toString();
+  }
+
+  static String? _pngSizeOf(File f) {
+    try {
+      final raf = f.openSync();
+      try {
+        final bytes = raf.readSync(24);
+        if (bytes.length < 24 || bytes[0] != 0x89) return null;
+        int be(int i) =>
+            (bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3];
+        return '${be(16)}x${be(20)}';
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 导出并调起分享

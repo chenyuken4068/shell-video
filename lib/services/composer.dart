@@ -7,6 +7,7 @@ import 'package:ffmpeg_kit_flutter_video/return_code.dart';
 
 import '../models/shell_template.dart';
 import 'app_log.dart';
+import 'app_settings.dart' show imageQualityMaxEdge;
 import 'corner_mask.dart';
 import 'image_utils.dart';
 import 'video_info.dart';
@@ -380,6 +381,8 @@ class Composer {
   double shellDy = 0,
   /// 内容旋转 90° 次数：1=顺时针，3=逆时针（0=不转）
   int contentQuarterTurns = 0,
+    /// 图片导出画质：original（默认）/ 4k / 2k / 1080p —— 成品长边封顶，不放大
+    String imageQuality = 'original',
 }) async {
     // ── 内容分辨率保护 ──
     // 壳模板的屏幕孔可能很小（例：450×978），而输入图 1440×3136：
@@ -466,19 +469,35 @@ class Composer {
       filter.write('color=c=$bgColor:s=${cw}x$ch:d=1[bg];');
     }
 
+    // 图片导出画质：成品长边封顶（4K=3840 / 2K=2560 / 1080P=1920），画布未超限时不放大
+    final maxEdge = imageQualityMaxEdge(imageQuality);
+    int ow = 0, oh = 0;
+    if (maxEdge > 0 && math.max(cw, ch) > maxEdge) {
+      final s = maxEdge / math.max(cw, ch);
+      ow = ((cw * s).round()) & ~1;
+      oh = ((ch * s).round()) & ~1;
+      if (ow < 2) ow = 2;
+      if (oh < 2) oh = 2;
+    }
+
     filter
       ..write('[bg][va]overlay=${ccx + sx}:${ccy + sy}:'
           'format=auto[bgv];')
       ..write('[1:v]scale=trunc(iw*${k.toStringAsFixed(5)}/2)*2:'
               'trunc(ih*${k.toStringAsFixed(5)}/2)*2:flags=lanczos[cs];')
-      ..write('[bgv][cs]overlay=$ccx:$ccy:format=auto,format=rgba[vout]');
-
+      ..write('[bgv][cs]overlay=$ccx:$ccy:format=auto,format=rgba[pre];');
+    if (ow > 0) {
+      filter.write('[pre]scale=$ow:$oh:flags=lanczos,setsar=1[vout]');
+    } else {
+      filter.write('[pre]null[vout]');
+    }
 
     _logGeom('图片合成', template, cw, ch, ccx, ccy,
         inW: contentW0, inH: contentH0, boost: k,
         shellDx: shellDx, shellDy: shellDy,
         extra: 'bg=${bgImagePath != null ? 'img' : background} '
-            'ratio=$ratio canvasRatio=$canvasRatio');
+            'ratio=$ratio canvasRatio=$canvasRatio '
+            'imageQuality=$imageQuality${ow > 0 ? ' → ${ow}x$oh' : ''}');
     final cmd = [
       '-y',
       '-i', _q(imagePath),
@@ -575,19 +594,27 @@ class Composer {
 
 
 
-  /// 纯函数：videoTemplate() 会用到的画布缩放倍率（滑杆位移换算用）
-  static double qFor(ShellTemplate t, [Quality quality = Quality.original]) {
+  /// 纯函数：videoTemplate() / qFor() 的画布缩放倍率（滑杆位移 / 模板放大用）。
+  /// [ratio] = 传给 Composer 的等效屏占比（含画布大小 %），[canvasRatio] = 竖屏基准画布比例；
+  /// 必须和 composeVideo 实际画布公式一致，否则横屏（比例取倒数）或改过画布大小时
+  /// 模板会被多缩小一截 → 导出分辨率明显变低。
+  static double qFor(ShellTemplate t,
+      [Quality quality = Quality.original,
+      double ratio = 0.7,
+      double canvasRatio = 9 / 16]) {
     if (t.screenW <= 0) return 1.0;
     final pad = (t.screenW * 0.06).round();
     final shellW = t.screenW + pad * 2;
     final shellH = t.screenH + pad * 2;
-    var bw = shellW / 0.7 * 1.1;
-    var bh = shellH / 0.7 * 1.1;
-    const cr = 9 / 16;
-    if (bw / bh > cr) {
-      bh = bw / cr;
-    } else {
-      bw = bh * cr;
+    var bw = shellW / ratio * 1.1;
+    var bh = shellH / ratio * 1.1;
+    final cr = _canvasRatioFor(t, canvasRatio);
+    if (cr > 0) {
+      if (bw / bh > cr) {
+        bh = bw / cr;
+      } else {
+        bw = bh * cr;
+      }
     }
     final short = math.min(bw, bh);
     final target = switch (quality) {
@@ -607,23 +634,29 @@ class Composer {
   static Future<ShellTemplate> videoTemplate(
     ShellTemplate t, {
     Quality quality = Quality.original,
+    double ratio = 0.7,
+    double canvasRatio = 9 / 16,
   }) async {
     if (t.screenW <= 0) return t;
     final pad = (t.screenW * 0.06).round();
     final shellW = t.screenW + pad * 2;
     final shellH = t.screenH + pad * 2;
-    var bw = shellW / 0.7 * 1.1;
-    var bh = shellH / 0.7 * 1.1;
-    const cr = 9 / 16;
-    if (bw / bh > cr) {
-      bh = bw / cr;
-    } else {
-      bw = bh * cr;
+    var bw = shellW / ratio * 1.1;
+    var bh = shellH / ratio * 1.1;
+    final cr = _canvasRatioFor(t, canvasRatio);
+    if (cr > 0) {
+      if (bw / bh > cr) {
+        bh = bw / cr;
+      } else {
+        bw = bh * cr;
+      }
     }
-    final q = qFor(t, quality);
+    final q = qFor(t, quality, ratio, canvasRatio);
     final targetScreenW = t.screenW * q;
     lastTemplateQ = q;
-    AppLog.i('[视频模板] 档位=${quality.name} 画布 ${bw.round()}x${bh.round()} q=${q.toStringAsFixed(3)}');
+    AppLog.i('[视频模板] 档位=${quality.name} 画布 ${bw.round()}x${bh.round()} '
+        'canvasRatio=${canvasRatio.toStringAsFixed(3)} ratio=${ratio.toStringAsFixed(3)} '
+        'q=${q.toStringAsFixed(3)}');
     return boostTemplate(t, targetScreenW: targetScreenW);
   }
 
@@ -719,9 +752,15 @@ class Composer {
     required String videoPath,
     required String outputPath,
     double atSecond = 0,
+    /// >0 时按成品长边封顶缩小（实况「图片输出画质」：4K=3840 / 2K=2560 / 1080P=1920），只缩不放
+    int maxEdge = 0,
   }) async {
+    final vf = maxEdge > 0
+        ? " -vf \"scale='if(gt(iw,ih),min(iw,$maxEdge),-2)'"
+            ":'if(gt(iw,ih),-2,min(ih,$maxEdge))'\""
+        : '';
     final cmd = '-y -ss ${atSecond.toStringAsFixed(3)} '
-        '-i ${_q(videoPath)} -vframes 1 -q:v 3 ${_q(outputPath)}';
+        '-i ${_q(videoPath)} -vframes 1$vf -q:v 3 ${_q(outputPath)}';
     final session = await FFmpegKit.execute(cmd);
     final rc = await session.getReturnCode();
     if (!ReturnCode.isSuccess(rc)) return null;
@@ -795,6 +834,8 @@ class Composer {
   double shellDy = 0,
   /// 内容旋转 90° 次数：1=顺时针，3=逆时针（0=不转）
   int contentQuarterTurns = 0,
+    /// 静态图片导出画质：original（默认）/ 4k / 2k / 1080p（长边封顶；视频导出不看它）
+    String imageQuality = 'original',
 }) async {
     final sw = template.screenW;
     final sh = template.screenH;
@@ -840,11 +881,27 @@ class Composer {
         ? fpsOverride.toDouble()
         : (asVideo && fps0.isFinite && fps0 > 0 && fps0 <= 240 ? fps0 : 30.0);
 
-    final scaleQuality = switch (quality) {
-      Quality.original => 'trunc(iw/2)*2:trunc(ih/2)*2',
-      Quality.p1080 => '-2:1920',
-      Quality.p720 => '-2:1280',
-    };
+    final String scaleQuality;
+    if (asVideo) {
+      scaleQuality = switch (quality) {
+        Quality.original => 'trunc(iw/2)*2:trunc(ih/2)*2',
+        Quality.p1080 => '-2:1920',
+        Quality.p720 => '-2:1280',
+      };
+    } else {
+      // 静态图片：按「图片导出画质」长边封顶；原画质保持画布尺寸（不再被视频画质档位误缩）
+      final maxEdge = imageQualityMaxEdge(imageQuality);
+      if (maxEdge > 0 && math.max(cw, ch) > maxEdge) {
+        final s = maxEdge / math.max(cw, ch);
+        var ow = ((cw * s).round()) & ~1;
+        var oh = ((ch * s).round()) & ~1;
+        if (ow < 2) ow = 2;
+        if (oh < 2) oh = 2;
+        scaleQuality = '$ow:$oh';
+      } else {
+        scaleQuality = 'trunc(iw/2)*2:trunc(ih/2)*2';
+      }
+    }
 
     // 输入下标随“有没有内容”变化：有内容时 [0]=内容 [1]=外壳 [2]=遮罩
     final caseIdx = hasContent ? 1 : 0;

@@ -603,7 +603,8 @@ void main() {
       expect(src, contains('LongshotComposer.isLongShot('));
       expect(src, contains('_enterLongMode(notify: true)'));
       expect(src, contains('ShellTemplate get _longTemplate'));
-      final longCalls = RegExp(r'LongshotComposer\.compose\([\s\S]*?shellRatio: 0\.8,')
+      // 长截图画布大小可调（默认 125% 对应原 shellRatio 0.8），预览/导出都走 _longShellRatio
+      final longCalls = RegExp(r'LongshotComposer\.compose\([\s\S]*?shellRatio: _longShellRatio,')
           .allMatches(src).map((m) => m.group(0)!).toList();
       expect(longCalls.length, 2);
       for (final call in longCalls) {
@@ -623,8 +624,8 @@ void main() {
       expect(update.contains('_changelog'), isTrue);
       expect(update.contains('本版本更新内容'), isTrue);
       final manifest = jsonDecode(File('${root.path}/version.json').readAsStringSync());
-      expect(manifest['version'], '3.3.13');
-      expect(manifest['build'], '413');
+      expect(manifest['version'], '3.3.15');
+      expect(manifest['build'], '415');
     });
 
     test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {

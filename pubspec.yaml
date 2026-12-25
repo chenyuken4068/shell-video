@@ -1,8 +1,8 @@
 name: shell_video_app
-description: "鎵嬫満澹宠棰戝悎鎴愬伐鍏?- 甯﹀３瑙嗛/鎴浘鍒朵綔"
+description: "手机壳视频合成工具 - 带壳视频/截图制作"
 publish_to: 'none'
 
-version: 3.3.13+413
+version: 3.3.15+415
 
 environment:
   sdk: ^3.13.3

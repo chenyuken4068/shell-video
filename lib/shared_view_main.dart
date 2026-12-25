@@ -42,6 +42,12 @@ Future<void> _initSharedState() async {
     gHomeOrder.value = settings.homeOrder;
     gHomeHidden.value = settings.homeHidden;
     gAutoPickBg.value = settings.autoPickBg;
+    gCanvasVideo.value = normCanvasSize(settings.canvasVideo);
+    gCanvasImage.value = normCanvasSize(settings.canvasImage);
+    gCanvasLive.value = normCanvasSize(settings.canvasLive);
+    gCanvasLong.value = normCanvasSize(settings.canvasLong);
+    gImageQuality.value = normImageQuality(settings.imageQuality);
+    gLongQuality.value = normImageQuality(settings.longQuality);
     gThemeMode.value = AppTheme.parse(settings.themeMode);
     AppTheme.current = gThemeMode.value;
   } catch (e) {

@@ -295,12 +295,57 @@ class _CheckPainter extends CustomPainter {
   bool shouldRepaint(covariant _CheckPainter oldDelegate) => oldDelegate.t != t;
 }
 
-/// 保存成功/失败的浮动提示（玻璃胶囊，2 秒自动消失）
+/// 提示类型：决定文字与图标颜色
+/// · success 保存成功等 → 绿色字
+/// · error   保存/导出失败等 → 红色字
+/// · info    其他一般提示 → 黑色字
+enum SaveToastKind { success, error, info }
+
+/// 弹出图库保存同款玻璃胶囊提示（2 秒自动消失），可带自定义文案 / 图标
+OverlayEntry showSaveToast(
+  BuildContext context, {
+  SaveToastKind kind = SaveToastKind.info,
+  String? message,
+  IconData? icon,
+}) {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => SaveToast(
+      ok: kind != SaveToastKind.error,
+      kind: kind,
+      message: message,
+      icon: icon,
+      onDone: () => entry.remove(),
+    ),
+  );
+  overlay.insert(entry);
+  return entry;
+}
+
+/// 保存成功/失败 / 一般提示的浮动提示（玻璃胶囊，2 秒自动消失）
 class SaveToast extends StatefulWidget {
   final bool ok;
+
+  /// 不传时按 [ok] 推断：true → success，false → error
+  final SaveToastKind? kind;
+
+  /// 不传时用默认文案：成功「已保存到相册」/ 失败「保存失败，请检查相册权限」
+  final String? message;
+
+  /// 自定义左侧圆形徽标里的图标（默认：成功 ✓ / 失败 ✕ / 提示 i）
+  final IconData? icon;
+
   final VoidCallback onDone;
 
-  const SaveToast({super.key, required this.ok, required this.onDone});
+  const SaveToast({
+    super.key,
+    required this.ok,
+    this.kind,
+    this.message,
+    this.icon,
+    required this.onDone,
+  });
 
   @override
   State<SaveToast> createState() => _SaveToastState();
@@ -319,7 +364,29 @@ class _SaveToastState extends State<SaveToast> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final okColor = const Color(0xFF22A06B);
+    final errColor = const Color(0xFFE5484D);
     final dark = AppColors.isDark;
+    final kind =
+        widget.kind ?? (widget.ok ? SaveToastKind.success : SaveToastKind.error);
+    // 文字/徽标颜色：成功绿、失败红、其他提示黑（跟随主题主文字色）
+    final Color tint;
+    final IconData badgeIcon;
+    switch (kind) {
+      case SaveToastKind.success:
+        tint = okColor;
+        badgeIcon = widget.icon ?? Icons.check_rounded;
+        break;
+      case SaveToastKind.error:
+        tint = errColor;
+        badgeIcon = widget.icon ?? Icons.close_rounded;
+        break;
+      case SaveToastKind.info:
+        tint = AppColors.text;
+        badgeIcon = widget.icon ?? Icons.info_rounded;
+        break;
+    }
+    final msg = widget.message ??
+        (widget.ok ? '已保存到相册' : '保存失败，请检查相册权限');
     return Positioned(
       left: 0,
       right: 0,
@@ -363,22 +430,27 @@ class _SaveToastState extends State<SaveToast> {
                           width: 18,
                           height: 18,
                           decoration: BoxDecoration(
-                            color: widget.ok ? okColor : const Color(0xFFE5484D),
+                            color: tint,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            widget.ok ? Icons.check_rounded : Icons.close_rounded,
+                            badgeIcon,
                             size: 12,
                             color: Colors.white,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          widget.ok ? '已保存到相册' : '保存失败，请检查相册权限',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.text,
+                        Flexible(
+                          child: Text(
+                            msg,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: tint,
+                            ),
                           ),
                         ),
                       ],
