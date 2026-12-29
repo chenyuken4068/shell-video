@@ -192,6 +192,7 @@ class TemplateStore {
     required int screenH,
     required int cornerR,
     bool isTransparent = false,
+    bool wrapCase = false,
   }) async {
     final root = await _dir();
     final list = await load();
@@ -215,6 +216,7 @@ class TemplateStore {
       screenH: screenH,
       cornerR: cornerR,
       isTransparent: isTransparent,
+      wrapCase: wrapCase,
     );
 
     list.add(t);

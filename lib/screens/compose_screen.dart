@@ -37,6 +37,7 @@ import '../services/video_info.dart';
 import '../widgets/glass_top_bar.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/media_card.dart' show SaveToastKind, showSaveToast;
+import '../widgets/compose_reveal.dart';
 import '../widgets/screen_hole_clipper.dart';
 import '../widgets/main_shell.dart' show gContentFit;
 import 'library_screen.dart';
@@ -109,6 +110,8 @@ class _ComposeScreenState extends State<ComposeScreen>
   late final AnimationController _orientCtrl;
   /// 画布比例切换动画：同一个画布尺寸连续插值（无淡入淡出）
   late final AnimationController _ratioCtrl;
+  /// 合成预览「三合一」揭示动效：初值 1 = 静止成品态，选完素材后从 0 播一次
+  late final AnimationController _revealCtrl;
   double _ratioFrom = 0;
   double _ratioTo = 0;
 
@@ -179,6 +182,10 @@ class _ComposeScreenState extends State<ComposeScreen>
     // 画布比例动画（同一个画布尺寸连续插值）
     _ratioCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 280), value: 1);
+    _revealCtrl = AnimationController(
+        vsync: this,
+        duration: Duration(milliseconds: kComposeRevealTotalMs.round()),
+        value: 1);
     // 滑块 = 设计壳缩放：25%~100%（默认 70%）；画布 = 壳框 ÷ 缩放 × 110%
         _ratio = 0.7;
     _loadDefaults();
@@ -280,6 +287,85 @@ class _ComposeScreenState extends State<ComposeScreen>
     if (mounted) setState(() {});
   }
 
+  /// 合成揭示动效的亮度 × 饱和度矩阵（对齐 HTML 的 brightness / saturate 滤镜）
+  List<double> _revealColorMatrix(double bright, double sat) {
+    final inv = 1 - sat;
+    const r = 0.2126, g = 0.7152, b = 0.0722;
+    return <double>[
+      (r * inv + sat) * bright, g * inv * bright, b * inv * bright, 0, 0,
+      r * inv * bright, (g * inv + sat) * bright, b * inv * bright, 0, 0,
+      r * inv * bright, g * inv * bright, (b * inv + sat) * bright, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  /// 只在需要时套 ColorFiltered：静止成品态返回原 child，不增加额外合成层
+  Widget _revealColorWrap(ComposeRevealState rv, Widget child) {
+    if ((rv.brightFactor - 1).abs() <= 0.002 &&
+        (rv.satFactor - 1).abs() <= 0.002) {
+      return child;
+    }
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix(
+          _revealColorMatrix(rv.brightFactor, rv.satFactor)),
+      child: child,
+    );
+  }
+
+  /// 内容落定蓝晕：独立光晕层，只动 opacity / scale，不每帧改阴影
+  /// 内容内部 8px 模糊在整个堆叠 + 全局光爆前阶段保持，1840ms 光爆后才由模糊→清晰
+  Widget _contentWithHalo(
+      Widget child, ComposeRevealState rv, double unit) {
+    final contentBlurSigma = rv.contentBlurFactor * unit;
+    final blurred = contentBlurSigma <= 0.05
+        ? child
+        : ImageFiltered(
+            enabled: true,
+            imageFilter: ui.ImageFilter.blur(
+                sigmaX: contentBlurSigma, sigmaY: contentBlurSigma),
+            child: child,
+          );
+    final g = (rv.contentGlow / 0.9).clamp(0.0, 1.0);
+    if (g <= 0.001) return blurred;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: g,
+              child: Transform.scale(
+                scale: 0.90 + 0.16 * g,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28 * unit),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0A84FF).withValues(alpha: 0.55),
+                        blurRadius: 28 * unit,
+                        spreadRadius: 2 * unit,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(child: blurred),
+      ],
+    );
+  }
+
+  /// 选中素材 / 裁切实况后播放一次「三合一」合成揭示动效；长截图走独立预览不播
+  void _playReveal() {
+    if (!mounted || _longMode) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _longMode) return;
+      _revealCtrl.forward(from: 0);
+    });
+  }
+
   /// 当前合成模式对应的画布大小（%，设置项 100~125，默认 125）
   int get _canvasPct {
     if (widget.mode == ComposeMode.live) return gCanvasLive.value;
@@ -323,6 +409,7 @@ class _ComposeScreenState extends State<ComposeScreen>
     _saveBgPreset();
     _orientCtrl.dispose();
     _ratioCtrl.dispose();
+    _revealCtrl.dispose();
     super.dispose();
   }
 
@@ -961,8 +1048,10 @@ class _ComposeScreenState extends State<ComposeScreen>
     final ratioRaw = canvasRatioOverride ?? _canvasRatio;
     // 画布 = 壳框 ÷ 缩放 × 画布大小%（设置项 100~125，默认 125%）；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     final pad = (t.screenW * 0.06).round();
-    final shellW = t.screenW + pad * 2;
-    final shellH = t.screenH + pad * 2;
+    // 正反/多机并排模板（wrapCase）：画布以整张壳图居中（完整显示背面+正面）；
+    // 普通模板：画布以屏幕孔居中（原逻辑）
+    final shellW = t.wrapCase ? t.caseWidth + pad * 2 : t.screenW + pad * 2;
+    final shellH = t.wrapCase ? t.caseHeight + pad * 2 : t.screenH + pad * 2;
     final k = _canvasPct / 100.0;
     var bw = shellW / _ratio * k;
     var bh = shellH / _ratio * k;
@@ -983,9 +1072,13 @@ class _ComposeScreenState extends State<ComposeScreen>
     var ch = bh.round();
     if (cw.isOdd) cw += 1;
     if (ch.isOdd) ch += 1;
-    // 壳在画布居中 → 反推壳图左上角位置
-    final ccx = ((cw - shellW) / 2).round() - (t.screenX - pad);
-    final ccy = ((ch - shellH) / 2).round() - (t.screenY - pad);
+    // 壳在画布居中 → 反推壳图左上角位置（wrapCase 时居中的是整张壳图）
+    final ccx = t.wrapCase
+        ? ((cw - shellW) / 2).round() + pad
+        : ((cw - shellW) / 2).round() - (t.screenX - pad);
+    final ccy = t.wrapCase
+        ? ((ch - shellH) / 2).round() + pad
+        : ((ch - shellH) / 2).round() - (t.screenY - pad);
     return (cw, ch, ccx, ccy);
   }
 
@@ -1090,7 +1183,7 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   /// 预览卡：整个卡放进比例动画里重建 → 同一画布连续缩放
   Widget _buildPreviewCard() => AnimatedBuilder(
-        animation: _ratioCtrl,
+        animation: Listenable.merge([_ratioCtrl, _revealCtrl]),
         builder: (context, _) => _buildPreviewCardBody(),
       );
 
@@ -1130,14 +1223,12 @@ class _ComposeScreenState extends State<ComposeScreen>
         : _ratioFrom +
             (_ratioTo - _ratioFrom) *
                 Curves.easeOutCubic.transform(_ratioCtrl.value.clamp(0.0, 1.0));
-    final (cw0, ch0, _, _) = _canvasFor(t0, canvasRatioOverride: crNow);
+    final (cw0, ch0, ccx0V, ccy0V) = _canvasFor(t0, canvasRatioOverride: crNow);
     final (cwR, chR, ccxR0, ccyR0) =
         _canvasFor(rotT, canvasRatioOverride: crNow);
     final r0 = ch0 / cw0; // 竖屏画布宽高比（高/宽）
     final rLand = cwR / chR; // 横屏画布宽高比（宽/高）
     final content = _contentPath;
-    final hasContent =
-        widget.imageMode ? _imagePath != null : _videoPath != null;
 
     return LayoutBuilder(
       builder: (context, cons) {
@@ -1163,6 +1254,9 @@ class _ComposeScreenState extends State<ComposeScreen>
               final p = _orientCtrl.value;
               final boxW = portW + (landW - portW) * p;
               final boxH = portH + (landH - portH) * p;
+              // 壳图在画布里的位置直接复用 _canvasFor（含 wrapCase 整壳居中），只差滑块偏移
+              final ccxE = ccx0V + _shellDx;
+              final ccyE = ccy0V + _shellDy;
               // 插值的是“缩放”而不是壳的宽高：壳图原始比例必须始终保持，
               // 分开插值宽度/高度会把壳在旋转中途拉扁
               final s = s0 + (s1 - s0) * p;
@@ -1208,15 +1302,9 @@ class _ComposeScreenState extends State<ComposeScreen>
               final holeCy = boxH / 2 + offX * st + offY * ct;
               final holeBw = (holeW * ct.abs() + holeH * st.abs()) * k;
               // ── 预览位置 = 导出公式（ccx/ccy）× 预览缩放 pv ──
-              final padE = (t0.screenW * 0.06).round();
-              final shellWe = t0.screenW + padE * 2;
-              final shellHe = t0.screenH + padE * 2;
               final cwE = cw0.toDouble();
-              final chE = ch0.toDouble();
               final pvE = boxW / cwE;
-              final ccxE = ((cwE - shellWe) / 2).round() -
-                  (t0.screenX - padE) +
-                  _shellDx;
+              // ccxE/ccyE 已在 AnimatedBuilder 开头由 _canvasFor 得到（含 wrapCase）
 
               // ── 横屏（旋转 90°）：直接用旋转模板跑 _canvasFor 的结果（= 导出） ──
               // 旧实现用「顺时针」公式推旋转后的屏幕坐标，但壳图是逆时针转的
@@ -1229,11 +1317,30 @@ class _ComposeScreenState extends State<ComposeScreen>
               final ryE = rotT.screenY.toDouble();
               final rwE = rotT.screenW.toDouble();
               final rhE = rotT.screenH.toDouble();
-              final ccyE = ((chE - shellHe) / 2).round() -
-                  (t0.screenY - padE) +
-                  _shellDy;
 
               final holeBh = (holeW * st.abs() + holeH * ct.abs()) * k;
+
+              // ── 三合一揭示动效（选完素材后播放一次；静止时 rv 为成品态）──
+              final unit = boxW / 298.0;
+              final rv = ComposeRevealState.at(
+                  _revealCtrl.value * kComposeRevealTotalMs);
+              final blurSigma = rv.blurFactor * unit;
+              Widget layer(Widget child,
+                  {required double opacity,
+                  required double ty,
+                  required double scale,
+                  double rot = 0}) {
+                return Opacity(
+                  opacity: opacity.clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, ty * boxH),
+                    child: Transform.rotate(
+                      angle: rot,
+                      child: Transform.scale(scale: scale, child: child),
+                    ),
+                  ),
+                );
+              }
 
           // 同一个画布：尺寸随比例动画连续变化（已删除淡入淡出）
           return Container(
@@ -1255,193 +1362,237 @@ class _ComposeScreenState extends State<ComposeScreen>
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // 背景（画布，纯色）
-                Positioned.fill(child: _buildBg()),
-                // ── 渲染：竖屏/横屏两端都用绝对像素定位（与导出公式一致，无 Transform 叠加）──
-                if (p < 0.01) ...[
-                  if (content != null)
-                    Positioned(
-                      left: (ccxE + t0.screenX) * pvE,
-                      top: (ccyE + t0.screenY) * pvE,
-                      width: t0.screenW * pvE,
-                      height: t0.screenH * pvE,
-                      child: ClipRRect(
-                        borderRadius: t0.cornerBR(s),
-                        child: RotatedBox(
-                          quarterTurns: _contentTurns,
-                          child: Image.file(
-                            File(content),
-                            fit: _previewContentFit,
-                            cacheWidth: 480,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: ccxE * pvE,
-                    top: ccyE * pvE,
-                    width: t0.caseWidth * pvE,
-                    height: t0.caseHeight * pvE,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: _buildCaseImage(_wideNative
-                              // 原生横版：竖屏用的是顺时针 90° 基准，不是原图
-                              ? t0.casePath
-                              : (_colorPaths[_colorSelId] ??
-                                  widget.template.casePath)),
-                        ),
-                        if (_showGuide)
-                          Positioned.fill(
-                              child: CustomPaint(
-                                  painter: _GuidePainter(t: t0))),
-                      ],
-                    ),
-                  ),
-                ] else if (p > 0.99) ...[
-                  // 横屏：同样用导出公式，只是把模板旋转 90° 后再算
-                  if (content != null)
-                    Positioned(
-                      left: (ccxR + rxE) * pvR,
-                      top: (ccyR + ryE) * pvR,
-                      width: rwE * pvR,
-                      height: rhE * pvR,
-                      child: ClipRRect(
-                        // 横屏圆角：逆时针旋转后原右边大圆角→上边、原左边小圆角→下边
-                        // 必须用带 rotatedCcw 的 rotT，不能再用竖屏 t0 按左右分
-                        borderRadius: rotT.cornerBR(pvR),
-                        child: RotatedBox(
-                          quarterTurns: _contentTurns,
-                          child: Image.file(
-                            File(content),
-                            fit: _previewContentFit,
-                            cacheWidth: 480,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: ccxR * pvR,
-                    top: ccyR * pvR,
-                    width: rotT.caseWidth * pvR,
-                    height: rotT.caseHeight * pvR,
-                    child: RotatedBox(
-                      quarterTurns: _wideNative ? 1 : 3,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: _buildCaseImage(_wideNative
-                                // 原生横版：p=1 要显示的是「竖版基准逆时针 90°」，
-                                // 即壳图原样；直接用基准文件，不能再用原始横版图
-                                ? t0.casePath
-                                : (_colorPaths[_colorSelId] ?? t0.casePath)),
-                          ),
-                          if (_showGuide)
-                            Positioned.fill(
-                                child: CustomPaint(
-                                    painter: _GuidePainter(t: t0))),
-                        ],
-                      ),
-                    ),
-                  ),
-                ] else
-                // 内容层：卡框坐标系里画、永不旋转 → 视频/图片始终正立（= 导出结果：
-                // 壳转、内容不转，横屏时横视频按横屏比例裁切填满屏幕），
-                // 再用 ScreenHoleClipper 裁成当前角度下的屏幕形状
-                // 内容 + 壳：共用【同一个】位移，单坐标系保证永远贴合
+                // ── 合成层：整组做「蓄力内收 → 模糊变清晰浮出」──
                 Positioned.fill(
-                  child: Transform.translate(
-                    offset: Offset(_shellDx * s, _shellDy * s),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // 内容层：不旋转（永远正立，和导出一致），裁成屏幕形状
-                        if (content != null)
-                          Positioned(
-                            left: holeCx - holeBw / 2,
-                            top: holeCy - holeBh / 2,
-                            width: holeBw,
-                            height: holeBh,
-                            child: ClipPath(
-                              clipper: ScreenHoleClipper(
-                                width: holeW * k,
-                                height: holeH * k,
-                                angle: angle,
-                                radius: t0.cornerR * sInner * k,
-                  // 与导出 CornerMask 一致：圆弧圆心外扩 5px（按预览缩放）
-                  outset: 5 * sInner * k,
-                              ),
-                              child: RotatedBox(
-  quarterTurns: _contentTurns,
-  child: Image.file(
-                                File(content),
-                                fit: _previewContentFit,
-                                cacheWidth: 480,
-                                gaplessPlayback: true,
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox.shrink(),
-                              ))  ,
-                            ),
+                  child: Transform.scale(
+                    scale: rv.stackScale,
+                    child: _revealColorWrap(
+                      rv,
+                      ImageFiltered(
+                      enabled: blurSigma > 0.05,
+                      imageFilter: ui.ImageFilter.blur(
+                          sigmaX: blurSigma, sigmaY: blurSigma),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // 背景（画布，纯色）：从上方落下
+                          Positioned.fill(
+                            child: layer(_buildBg(),
+                                opacity: rv.bgOpacity,
+                                ty: rv.bgTy,
+                                scale: rv.bgScale),
                           ),
-                        // 外壳：随方向实时旋转（p=1 正好等于横屏旋转壳图）
-                        Transform.rotate(
-                          angle: angle,
-                          child: Transform.scale(
-                            scale: k,
-                            child: SizedBox(
-                              width: fitW,
-                              height: fitH,
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: _buildCaseImage(_wideNative
-                                        ? t0.casePath
-                                        : (_colorPaths[_colorSelId] ??
-                                            widget.template.casePath)),
+                          // ── 渲染：竖屏/横屏两端都用绝对像素定位（与导出公式一致，无 Transform 叠加）──
+                          if (p < 0.01) ...[
+                            if (content != null)
+                              Positioned(
+                                left: (ccxE + t0.screenX) * pvE,
+                                top: (ccyE + t0.screenY) * pvE,
+                                width: t0.screenW * pvE,
+                                height: t0.screenH * pvE,
+                                child: layer(
+                                  _contentWithHalo(
+                                    ClipRRect(
+                                      borderRadius: t0.cornerBR(s),
+                                      child: RotatedBox(
+                                        quarterTurns: _contentTurns,
+                                        child: Image.file(
+                                          File(content),
+                                          fit: _previewContentFit,
+                                          cacheWidth: 480,
+                                          gaplessPlayback: true,
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    ),
+                                    rv,
+                                    unit,
                                   ),
-                                  if (_showGuide)
+                                  opacity: rv.contentOpacity,
+                                  ty: rv.contentTy,
+                                  scale: rv.contentScale,
+                                  rot: rv.contentRot,
+                                ),
+                              ),
+                            Positioned(
+                              left: ccxE * pvE,
+                              top: ccyE * pvE,
+                              width: t0.caseWidth * pvE,
+                              height: t0.caseHeight * pvE,
+                              child: layer(
+                                Stack(
+                                  children: [
                                     Positioned.fill(
-                                        child: CustomPaint(
-                                            painter: _GuidePainter(t: t0))),
-                                ],
+                                      child: _buildCaseImage(_wideNative
+                                          // 原生横版：竖屏用的是顺时针 90° 基准，不是原图
+                                          ? t0.casePath
+                                          : (_colorPaths[_colorSelId] ??
+                                              widget.template.casePath)),
+                                    ),
+                                    if (_showGuide)
+                                      Positioned.fill(
+                                          child: CustomPaint(
+                                              painter: _GuidePainter(t: t0))),
+                                  ],
+                                ),
+                                opacity: rv.shellOpacity,
+                                ty: rv.shellTy,
+                                scale: rv.shellScale,
                               ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ] else if (p > 0.99) ...[
+                            // 横屏：同样用导出公式，只是把模板旋转 90° 后再算
+                            if (content != null)
+                              Positioned(
+                                left: (ccxR + rxE) * pvR,
+                                top: (ccyR + ryE) * pvR,
+                                width: rwE * pvR,
+                                height: rhE * pvR,
+                                child: layer(
+                                  _contentWithHalo(
+                                    ClipRRect(
+                                      // 横屏圆角：逆时针旋转后原右边大圆角→上边、原左边小圆角→下边
+                                      // 必须用带 rotatedCcw 的 rotT，不能再用竖屏 t0 按左右分
+                                      borderRadius: rotT.cornerBR(pvR),
+                                      child: RotatedBox(
+                                        quarterTurns: _contentTurns,
+                                        child: Image.file(
+                                          File(content),
+                                          fit: _previewContentFit,
+                                          cacheWidth: 480,
+                                          gaplessPlayback: true,
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                    ),
+                                    rv,
+                                    unit,
+                                  ),
+                                  opacity: rv.contentOpacity,
+                                  ty: rv.contentTy,
+                                  scale: rv.contentScale,
+                                  rot: rv.contentRot,
+                                ),
+                              ),
+                            Positioned(
+                              left: ccxR * pvR,
+                              top: ccyR * pvR,
+                              width: rotT.caseWidth * pvR,
+                              height: rotT.caseHeight * pvR,
+                              child: layer(
+                                RotatedBox(
+                                  quarterTurns: _wideNative ? 1 : 3,
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: _buildCaseImage(_wideNative
+                                            // 原生横版：p=1 要显示的是「竖版基准逆时针 90°」，
+                                            // 即壳图原样；直接用基准文件，不能再用原始横版图
+                                            ? t0.casePath
+                                            : (_colorPaths[_colorSelId] ??
+                                                t0.casePath)),
+                                      ),
+                                      if (_showGuide)
+                                        Positioned.fill(
+                                            child: CustomPaint(
+                                                painter:
+                                                    _GuidePainter(t: t0))),
+                                    ],
+                                  ),
+                                ),
+                                opacity: rv.shellOpacity,
+                                ty: rv.shellTy,
+                                scale: rv.shellScale,
+                              ),
+                            ),
+                          ] else
+                            // 内容层：卡框坐标系里画、永不旋转 → 视频/图片始终正立（= 导出结果：
+                            // 壳转、内容不转，横屏时横视频按横屏比例裁切填满屏幕），
+                            // 再用 ScreenHoleClipper 裁成当前角度下的屏幕形状
+                            // 内容 + 壳：共用【同一个】位移，单坐标系保证永远贴合
+                            Positioned.fill(
+                              child: Transform.translate(
+                                offset: Offset(_shellDx * s, _shellDy * s),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    // 内容层：不旋转（永远正立，和导出一致），裁成屏幕形状
+                                    if (content != null)
+                                      Positioned(
+                                        left: holeCx - holeBw / 2,
+                                        top: holeCy - holeBh / 2,
+                                        width: holeBw,
+                                        height: holeBh,
+                                        child: _contentWithHalo(
+                                          ClipPath(
+                                            clipper: ScreenHoleClipper(
+                                              width: holeW * k,
+                                              height: holeH * k,
+                                              angle: angle,
+                                              radius: t0.cornerR * sInner * k,
+                                              // 与导出 CornerMask 一致：圆弧圆心外扩 5px（按预览缩放）
+                                              outset: 5 * sInner * k,
+                                            ),
+                                            child: RotatedBox(
+                                              quarterTurns: _contentTurns,
+                                              child: Image.file(
+                                                File(content),
+                                                fit: _previewContentFit,
+                                                cacheWidth: 480,
+                                                gaplessPlayback: true,
+                                                errorBuilder: (_, _, _) =>
+                                                    const SizedBox.shrink(),
+                                              ),
+                                            ),
+                                          ),
+                                          rv,
+                                          unit,
+                                        ),
+                                      ),
+                                    // 外壳：随方向实时旋转（p=1 正好等于横屏旋转壳图）
+                                    Transform.rotate(
+                                      angle: angle,
+                                      child: Transform.scale(
+                                        scale: k,
+                                        child: SizedBox(
+                                          width: fitW,
+                                          height: fitH,
+                                          child: Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: _buildCaseImage(_wideNative
+                                                    ? t0.casePath
+                                                    : (_colorPaths[_colorSelId] ??
+                                                        widget.template.casePath)),
+                                              ),
+                                              if (_showGuide)
+                                                Positioned.fill(
+                                                    child: CustomPaint(
+                                                        painter:
+                                                            _GuidePainter(t: t0))),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                      ),
+                    ),
                     ),
                   ),
                 ),
-                // 未选素材：壳图下方提示
-                if (!hasContent)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 12,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.card.withValues(alpha: .85),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          widget.mode == ComposeMode.live
-                              ? '选择视频 / 动图开始制作'
-                              : widget.imageMode
-                                  ? '选择图片开始制作'
-                                  : '选择视频开始制作',
-                          style: TextStyle(
-                              fontSize: 10.5, color: AppColors.textSub),
-                        ),
-                      ),
-                    ),
+                // ── 全局光爆 + 壳边缘高光 + 结尾玻璃高光 ──
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(painter: ComposeRevealPainter(rv)),
                   ),
+                ),
               ],
             ),
           );
@@ -2948,6 +3099,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         AppLog.i('trim result=${trim == null ? 'null' : '${trim.startMs}-${trim.endMs} cover=${trim.coverMs}'}');
         if (trim != null && mounted) {
           setState(() => _liveTrim = trim);
+          _playReveal();
         }
       }
     } catch (e) {
@@ -2994,6 +3146,7 @@ class _ComposeScreenState extends State<ComposeScreen>
         _donePath = null;
       });
       if (autoLong) _enterLongMode(notify: true);
+      _playReveal(); // 合成预览三合一揭示动效（长截图模式内部会自动跳过）
     } catch (e) {
       _toast('读取图片失败: $e');
     }
@@ -3012,6 +3165,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       setState(() {
         if (File(thumb).existsSync()) _thumbPath = thumb;
       });
+      // 实况模式等裁切页返回后再播放（裁切页盖在上面时播了也看不到）
+      if (widget.mode != ComposeMode.live) _playReveal();
     } catch (_) {/* 抽帧失败不影响其它功能 */}
   }
 

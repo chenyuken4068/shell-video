@@ -18,6 +18,9 @@ class ShellTemplate {
   /// true = 竖屏模板逆时针转 90° 得到的横屏模板：
   /// cornerR（原左边）此时对应【下边】圆角，rightCornerR（原右边）对应【上边】圆角
   final bool rotatedCcw;
+  /// true = 正反/多机并排模板：画布以【整张壳图】居中（完整显示背面+正面，屏幕按标定位置在右侧），
+  /// false = 普通单机模板：画布以【屏幕孔】居中（原逻辑）
+  final bool wrapCase;
 
   const ShellTemplate({
     required this.id,
@@ -34,6 +37,7 @@ class ShellTemplate {
     this.builtIn = false,
     this.isTransparent = false,
     this.rotatedCcw = false,
+    this.wrapCase = false,
   });
 
   ShellTemplate copyWith({
@@ -49,6 +53,7 @@ class ShellTemplate {
     int? cornerR2,
     bool? isTransparent,
     bool? rotatedCcw,
+    bool? wrapCase,
   }) {
     return ShellTemplate(
       id: id,
@@ -65,6 +70,7 @@ class ShellTemplate {
       builtIn: builtIn,
       isTransparent: isTransparent ?? this.isTransparent,
       rotatedCcw: rotatedCcw ?? this.rotatedCcw,
+      wrapCase: wrapCase ?? this.wrapCase,
     );
   }
 
@@ -108,6 +114,7 @@ class ShellTemplate {
         'cornerR2': cornerR2,
         'builtIn': builtIn,
         'isTransparent': isTransparent,
+        'wrapCase': wrapCase,
       };
 
   factory ShellTemplate.fromJson(Map<String, dynamic> json) {
@@ -125,6 +132,7 @@ class ShellTemplate {
       cornerR2: (json['cornerR2'] as num?)?.toInt() ?? 0,
       builtIn: json['builtIn'] as bool? ?? false,
       isTransparent: json['isTransparent'] as bool? ?? false,
+      wrapCase: json['wrapCase'] as bool? ?? false,
     );
   }
 
@@ -195,5 +203,6 @@ class ShellTemplate {
         builtIn: builtIn,
         isTransparent: isTransparent,
         rotatedCcw: rotatedCcw,
+        wrapCase: wrapCase,
       );
 }

@@ -624,8 +624,8 @@ void main() {
       expect(update.contains('_changelog'), isTrue);
       expect(update.contains('本版本更新内容'), isTrue);
       final manifest = jsonDecode(File('${root.path}/version.json').readAsStringSync());
-      expect(manifest['version'], '3.3.15');
-      expect(manifest['build'], '415');
+      expect(manifest['version'], '3.3.16');
+      expect(manifest['build'], '416');
     });
 
     test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {

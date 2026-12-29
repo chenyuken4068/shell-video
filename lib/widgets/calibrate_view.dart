@@ -17,6 +17,9 @@ class CalibrateView extends StatefulWidget {
   final double cornerR; // 圆角半径（图片像素）
   final ValueChanged<CalibrateRect> onChanged;
   final Color rectColor;
+  /// 是否显示原有的绿色标注框 / 压暗遮罩；扫描与锁定动效期间由外层传 false，
+  /// 动效结束（idle）再恢复显示，避免与动效叠影
+  final bool showRect;
 
   const CalibrateView({
     super.key,
@@ -27,6 +30,7 @@ class CalibrateView extends StatefulWidget {
     required this.onChanged,
     this.cornerR = 0,
     this.rectColor = const Color(0xFF2962FF),
+    this.showRect = true,
   });
 
   @override
@@ -67,18 +71,19 @@ class _CalibrateViewState extends State<CalibrateView> {
               children: [
                 // ① 绿色实心填充（画在壳图下面 → 只从屏幕孔透出，
                 //    溢出到边框上就说明标定偏了，一眼可见）
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _RectPainter(
-                      rect: widget.rect,
-                      scale: _scale,
-                      cornerR: widget.cornerR,
-                      color: widget.rectColor,
-                      handleSize: _handleSize,
-                      topLayer: false,
+                if (widget.showRect)
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _RectPainter(
+                        rect: widget.rect,
+                        scale: _scale,
+                        cornerR: widget.cornerR,
+                        color: widget.rectColor,
+                        handleSize: _handleSize,
+                        topLayer: false,
+                      ),
                     ),
                   ),
-                ),
                 Positioned.fill(
                   child: Image.file(
                     File(widget.imagePath),
@@ -87,18 +92,19 @@ class _CalibrateViewState extends State<CalibrateView> {
                   ),
                 ),
                 // ② 1px 绿色框线（画在最上层，边界清晰可对齐）
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _RectPainter(
-                      rect: widget.rect,
-                      scale: _scale,
-                      cornerR: widget.cornerR,
-                      color: widget.rectColor,
-                      handleSize: _handleSize,
-                      topLayer: true,
+                if (widget.showRect)
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _RectPainter(
+                        rect: widget.rect,
+                        scale: _scale,
+                        cornerR: widget.cornerR,
+                        color: widget.rectColor,
+                        handleSize: _handleSize,
+                        topLayer: true,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

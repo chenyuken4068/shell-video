@@ -104,8 +104,14 @@ class Composer {
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     // （ratio = 设计壳缩放 25%~100%：100% 时壳占画布 91%，四周留 10% 余量不会出框）
     final shellPad = (template.screenW * 0.06).round();
-    final shellW = template.screenW + shellPad * 2;
-    final shellH = template.screenH + shellPad * 2;
+    // 正反/多机并排模板（wrapCase）：画布以整张壳图居中（完整显示背面+正面）；
+    // 普通模板：画布以屏幕孔居中（原逻辑）
+    final shellW = template.wrapCase
+        ? template.caseWidth + shellPad * 2
+        : template.screenW + shellPad * 2;
+    final shellH = template.wrapCase
+        ? template.caseHeight + shellPad * 2
+        : template.screenH + shellPad * 2;
     var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
@@ -124,8 +130,12 @@ class Composer {
       if (cw.isOdd) cw += 1;
       if (ch.isOdd) ch += 1;
       // 壳（= 屏幕框每边外扩 shellPad）在画布居中 → 反推壳图左上角位置
-      ccx = (((cw - shellW) / 2).round() - (template.screenX - shellPad) + shellDx).round();
-      ccy = (((ch - shellH) / 2).round() - (template.screenY - shellPad) + shellDy).round();
+      ccx = template.wrapCase
+          ? (((cw - shellW) / 2).round() + shellPad + shellDx).round()
+          : (((cw - shellW) / 2).round() - (template.screenX - shellPad) + shellDx).round();
+      ccy = template.wrapCase
+          ? (((ch - shellH) / 2).round() + shellPad + shellDy).round()
+          : (((ch - shellH) / 2).round() - (template.screenY - shellPad) + shellDy).round();
       _logGeom('视频合成', template, cw, ch, ccx, ccy,
           shellDx: shellDx, shellDy: shellDy,
           extra: 'ratio=$ratio canvasRatio=$canvasRatio bg=$background');
@@ -275,8 +285,12 @@ class Composer {
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     // （ratio = 设计壳缩放 25%~100%：100% 时壳占画布 91%，四周留 10% 余量不会出框）
     final shellPad = (template.screenW * 0.06).round();
-    final shellW = template.screenW + shellPad * 2;
-    final shellH = template.screenH + shellPad * 2;
+    final shellW = template.wrapCase
+        ? template.caseWidth + shellPad * 2
+        : template.screenW + shellPad * 2;
+    final shellH = template.wrapCase
+        ? template.caseHeight + shellPad * 2
+        : template.screenH + shellPad * 2;
     var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
@@ -295,8 +309,12 @@ class Composer {
       if (cw.isOdd) cw += 1;
       if (ch.isOdd) ch += 1;
       // 壳（= 屏幕框每边外扩 shellPad）在画布居中 → 反推壳图左上角位置
-      ccx = ((cw - shellW) / 2).round() - (template.screenX - shellPad);
-      ccy = ((ch - shellH) / 2).round() - (template.screenY - shellPad);
+      ccx = template.wrapCase
+          ? ((cw - shellW) / 2).round() + shellPad
+          : ((cw - shellW) / 2).round() - (template.screenX - shellPad);
+      ccy = template.wrapCase
+          ? ((ch - shellH) / 2).round() + shellPad
+          : ((ch - shellH) / 2).round() - (template.screenY - shellPad);
     }
 
     final filter = StringBuffer()
@@ -411,8 +429,13 @@ class Composer {
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     // （ratio = 设计壳缩放 25%~100%：100% 时壳占画布 91%，四周留 10% 余量不会出框）
     final shellPad = (sw * 0.06).round();
-    final shellW = sw + shellPad * 2;
-    final shellH = sh + shellPad * 2;
+    // 正反/多机并排模板：画布以整张壳图（×k）居中；普通模板按屏幕孔居中
+    final shellW = template.wrapCase
+        ? (template.caseWidth * k).round() + shellPad * 2
+        : sw + shellPad * 2;
+    final shellH = template.wrapCase
+        ? (template.caseHeight * k).round() + shellPad * 2
+        : sh + shellPad * 2;
     var cw = 0, ch = 0, ccx = 0, ccy = 0;
     {
       var bw = shellW / ratio * 1.1;
@@ -431,8 +454,12 @@ class Composer {
       if (cw.isOdd) cw += 1;
       if (ch.isOdd) ch += 1;
       // 壳（= 屏幕框每边外扩 shellPad）在画布居中 → 反推壳图左上角位置
-      ccx = (((cw - shellW) / 2).round() - (sx - shellPad) + (shellDx * k)).round();
-      ccy = (((ch - shellH) / 2).round() - (sy - shellPad) + (shellDy * k)).round();
+      ccx = template.wrapCase
+          ? (((cw - shellW) / 2).round() + shellPad + shellDx * k).round()
+          : (((cw - shellW) / 2).round() - (sx - shellPad) + (shellDx * k)).round();
+      ccy = template.wrapCase
+          ? (((ch - shellH) / 2).round() + shellPad + shellDy * k).round()
+          : (((ch - shellH) / 2).round() - (sy - shellPad) + (shellDy * k)).round();
     }
 
     final filter = StringBuffer()
@@ -604,8 +631,12 @@ class Composer {
       double canvasRatio = 9 / 16]) {
     if (t.screenW <= 0) return 1.0;
     final pad = (t.screenW * 0.06).round();
-    final shellW = t.screenW + pad * 2;
-    final shellH = t.screenH + pad * 2;
+    final shellW = t.wrapCase
+        ? t.caseWidth + pad * 2
+        : t.screenW + pad * 2;
+    final shellH = t.wrapCase
+        ? t.caseHeight + pad * 2
+        : t.screenH + pad * 2;
     var bw = shellW / ratio * 1.1;
     var bh = shellH / ratio * 1.1;
     final cr = _canvasRatioFor(t, canvasRatio);
@@ -639,8 +670,12 @@ class Composer {
   }) async {
     if (t.screenW <= 0) return t;
     final pad = (t.screenW * 0.06).round();
-    final shellW = t.screenW + pad * 2;
-    final shellH = t.screenH + pad * 2;
+    final shellW = t.wrapCase
+        ? t.caseWidth + pad * 2
+        : t.screenW + pad * 2;
+    final shellH = t.wrapCase
+        ? t.caseHeight + pad * 2
+        : t.screenH + pad * 2;
     var bw = shellW / ratio * 1.1;
     var bh = shellH / ratio * 1.1;
     final cr = _canvasRatioFor(t, canvasRatio);
@@ -849,8 +884,14 @@ class Composer {
     // 画布 = 屏幕区 / 屏占比，四周等宽留白（偶数化）；可选画布宽高比调整
     // 画布 = 壳框 ÷ 缩放 × 110%；壳框 = 屏幕框每边外扩「屏幕框宽 × 6%」
     final shellPad = (sw * 0.06).round();
-    final shellW = sw + shellPad * 2;
-    final shellH = sh + shellPad * 2;
+    // 正反/多机并排模板（wrapCase）：画布以整张壳图居中，屏幕位置 = 整壳偏移 + screenX/Y；
+    // 普通模板：画布以屏幕孔居中（原逻辑）
+    final shellW = template.wrapCase
+        ? template.caseWidth + shellPad * 2
+        : sw + shellPad * 2;
+    final shellH = template.wrapCase
+        ? template.caseHeight + shellPad * 2
+        : sh + shellPad * 2;
     var bw = shellW / ratio * 1.1;
     var bh = shellH / ratio * 1.1;
     final cr = _canvasRatioFor(template, canvasRatio);
@@ -867,8 +908,13 @@ class Composer {
     if (ch.isOdd) ch += 1;
     final scx = ((cw - shellW) / 2).round() + shellPad + shellDx;
     final scy = ((ch - shellH) / 2).round() + shellPad + shellDy;
-    final ccx = scx - template.screenX;
-    final ccy = scy - template.screenY;
+    final imgX = template.wrapCase ? scx : scx - template.screenX;
+    final imgY = template.wrapCase ? scy : scy - template.screenY;
+    // 内容贴屏幕孔的画布坐标：wrapCase 时 = 整壳偏移 + 屏幕孔坐标；普通模板 = scx/scy
+    final contentX = template.wrapCase ? scx + template.screenX : scx;
+    final contentY = template.wrapCase ? scy + template.screenY : scy;
+    final ccx = imgX;
+    final ccy = imgY;
 
     // 时长兜底：?? 只挡 null、挡不住 0（部分录屏文件读不到时长），
     // 时长 0 会让背景源变成 d=0 → ffmpeg 直接失败。
@@ -964,7 +1010,7 @@ class Composer {
     // 没有内容时跳过内容层：屏幕区域保持透明，直接露出背景
     var contentLayer = 'bg0';
     if (hasContent) {
-      filter.write('[bg0][va]overlay=$scx:$scy:format=auto[bg1];');
+      filter.write('[bg0][va]overlay=$contentX:$contentY:format=auto[bg1];');
       contentLayer = 'bg1';
     }
     filter

@@ -13,7 +13,9 @@ import 'package:path/path.dart' as p;
 
 import '../models/shell_template.dart';
 import '../services/template_store.dart';
+import '../services/combo_template_detector.dart';
 import '../widgets/calibrate_view.dart';
+import '../widgets/calibrate_scan_overlay.dart';
 import '../widgets/glass_top_bar.dart';
 import 'package:image/image.dart' as img;
 
@@ -51,9 +53,12 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
   late double _cornerR;
   late final TextEditingController _nameCtrl;
   String? _chromaPath;
-  bool _cutting = false; // 抠图进行中
-  double _cutProgress = 0; // 抠图进度 0..1
+  // 导入与标定「对焦锁定」动效阶段：idle / scanning（等后台识别）/ locking（识别返回后 3.0s 动效）
+  CalibrateScanPhase _scanPhase = CalibrateScanPhase.idle;
+  int _lockMs = 3000;
   String? _bgImagePath; // 透明模板可选背景图（保存时融合进模板）
+  /// 正反/多机并排模板：导出/预览按整张壳图居中（不按屏幕孔居中）
+  bool _wrapCase = false;
 
   static const double _minW = 50; // 最小框宽（壳图像素）
   static const double _minH = 100; // 最小框高（壳图像素）
@@ -74,6 +79,7 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
         h: t.screenH.toDouble(),
       );
       _cornerR = t.cornerR.toDouble();
+      _wrapCase = t.wrapCase;
     } else {
       // 初始蓝框：显示约 100×200（壳图像素比例 42.4% × 39.7%），居中
       var w = iw * 0.424;
@@ -88,6 +94,20 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
     // 透明图流程：进入后自动识别（屏幕透明 → 跳过抠图直接标定）
     if (widget.autoDetect) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _autoDetect());
+    }
+  }
+
+  @override
+  void dispose() {
+    _tipEntry?.remove();
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  /// 锁定动效收尾完成（最终帧已与真实绿框一致）→ 自动移除动效层，无需点击
+  void _finishScanOverlay() {
+    if (mounted && _scanPhase == CalibrateScanPhase.locking) {
+      setState(() => _scanPhase = CalibrateScanPhase.idle);
     }
   }
 
@@ -182,25 +202,37 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
   }
 
   /// 抠图阶段进度上报（让出事件循环刷新 UI）
-  Future<void> _tickCut(double p) async {
+  Future<void> _tickCut(double _) async {
     if (!mounted) return;
-    setState(() => _cutProgress = p);
     await Future.delayed(const Duration(milliseconds: 60));
   }
+
+  /// 内部透明连通域检测（正反/多机并排透明模板修复）：
+  /// 屏幕孔是「被不透明机身完全包围」的最大透明连通块，与图片边界不相连。
+  /// 不再依赖固定中心 60% 采样（正反模板里屏幕孔偏右，中心采样会被背面壳污染）。
+  /// 返回 (x1, y1, x2, y2, area)，无内部透明孔返回 null。
+  (int, int, int, int, int)? _innerTransparentHole(img.Image raw) =>
+      ComboTemplateDetector.innerTransparentHole(raw);
+
+  bool _detectWrapCase(img.Image raw, int hx1, int hy1, int hx2, int hy2) =>
+      ComboTemplateDetector.detectWrapCase(raw, hx1, hy1, hx2, hy2);
 
   /// 自动识别：黑框连通域建模 + 摄像头圈识别 + 5点采样颜色抠图 + 标定
   Future<void> _autoDetect() async {
     try {
       if (mounted) {
         setState(() {
-          _cutting = true;
-          _cutProgress = 0;
+          _scanPhase = CalibrateScanPhase.scanning;
         });
       }
       var bytes = await File(widget.imagePath).readAsBytes();
       var raw = img.decodeImage(bytes);
       if (raw == null) {
-        if (mounted) setState(() => _cutting = false);
+        if (mounted) {
+          setState(() {
+            _scanPhase = CalibrateScanPhase.idle;
+          });
+        }
         return;
       }
       final w = raw.width, h = raw.height;
@@ -289,23 +321,28 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
         return out;
       }
 
-      // ── 屏幕区域透明检测：屏幕已抠成透明（alpha<128 占比≥60%）→ 跳过抠图直接标定 ──
-      var trCnt = 0, trTot = 0;
-      final trY0 = h ~/ 4, trY1 = h * 3 ~/ 4, trX0 = w ~/ 4, trX1 = w * 3 ~/ 4;
-      final trStepY = math.max(1, (trY1 - trY0) ~/ 60);
-      final trStepX = math.max(1, (trX1 - trX0) ~/ 60);
-      for (var yy = trY0; yy < trY1; yy += trStepY) {
-        for (var xx = trX0; xx < trX1; xx += trStepX) {
-          if (raw.getPixel(xx, yy).a < 128) trCnt++;
-          trTot++;
+      // ── 屏幕区域透明检测 ──
+      // ① 优先：内部透明连通域（被机身包围的透明屏幕孔）→ 兼容正反/多机并排模板
+      // ② 回退：原「中心 50% 区域透明占比≥60%」采样
+      final innerHole = _innerTransparentHole(raw);
+      var screenTransparent = innerHole != null;
+      if (!screenTransparent) {
+        var trCnt = 0, trTot = 0;
+        final trY0 = h ~/ 4, trY1 = h * 3 ~/ 4, trX0 = w ~/ 4, trX1 = w * 3 ~/ 4;
+        final trStepY = math.max(1, (trY1 - trY0) ~/ 60);
+        final trStepX = math.max(1, (trX1 - trX0) ~/ 60);
+        for (var yy = trY0; yy < trY1; yy += trStepY) {
+          for (var xx = trX0; xx < trX1; xx += trStepX) {
+            if (raw.getPixel(xx, yy).a < 128) trCnt++;
+            trTot++;
+          }
         }
+        screenTransparent = trTot > 0 && trCnt / trTot >= 0.6;
       }
-      final screenTransparent = trTot > 0 && trCnt / trTot >= 0.6;
 
       const tolC = 45.0;
       if (screenTransparent) {
         await _tickCut(0.5);
-        _showFloatingTip('检测到屏幕区域已透明，跳过抠图，直接标定');
       } else {
       // ① 自动找屏幕种子点 + 屏幕色（复刻 find_screen_seed：缩略图网格搜索）
       var sx = w ~/ 2, sy = h ~/ 2;
@@ -472,7 +509,16 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
       // 依赖屏幕透明检测：检测到屏幕已透明 → 透明-黑-透明投票；
       // 非透明（如微信保存丢失 alpha 的图）→ 普通抠图后黑边标定
       var voteOk = false;
-      if (screenTransparent) {
+      var fromHole = false;
+      if (innerHole != null) {
+        // 内部透明屏幕孔：bbox 直接作屏幕框（正反/并排模板也不会误判）
+        x1 = innerHole.$1;
+        y1 = innerHole.$2;
+        x2 = innerHole.$3;
+        y2 = innerHole.$4;
+        voteOk = true;
+        fromHole = true;
+      } else if (screenTransparent) {
         final b = _transparentBox(raw, w, h, isBlack);
         if (b.$1 >= 0 && b.$2 >= 0 && b.$3 >= 0 && b.$4 >= 0) {
           x1 = b.$1;
@@ -537,6 +583,12 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
       }
       } // 普通标定（voteOk=false 时）
 
+      var rOut = 0;
+      if (fromHole) {
+        // 内部透明孔：按用户要求回退圆角 R 拟合 → 统一用默认回退值（屏幕孔宽×14%），
+        // 不再按透明轮廓反解 R（原 _cornerRFromHole 拟合结果不稳定，已停用）
+        rOut = ((x2 - x1) * 0.14).round().clamp(0, 9999);
+      } else {
       // R = 25采样点双向拟合（行+列）
       final rList = <double>[];
       for (var i = 0; i < 25; i++) {
@@ -584,7 +636,9 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
         rGuess = (rList.reduce((a, b) => a + b) / rList.length).round();
       }
       if (rGuess < 10) rGuess = ((x2 - x1) * 0.14).round();
-      final r = rGuess.clamp(0, 9999);
+      rOut = rGuess.clamp(0, 9999);
+      }
+      final autoWrap = fromHole && _detectWrapCase(raw, x1, y1, x2, y2);
 
       if (!mounted) return;
       setState(() {
@@ -594,19 +648,24 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
           w: (x2 - x1 + 1).toDouble(),
           h: (y2 - y1 + 1).toDouble(),
         );
-        _cornerR = r.toDouble();
+        _cornerR = rOut.toDouble();
+        // 自动判定整壳居中；编辑已有模板时保留用户之前的设置（true 不被覆盖）
+        if (autoWrap) _wrapCase = true;
       });
       if (mounted) {
+        // 后台识别返回：立刻接上锁定动效（全画布蜂窝由内向外变黄 1.5s → 已鎖定 0.5s →
+        // 力场变绿淡出 + 红框内缩变绿 1.0s，共 3.0s），不再等扫描补时间；
+        // 动效播完由 CalibrateScanOverlay.onFinished 自动切回 idle 衔接真实绿框。
+        _lockMs = 3000;
         setState(() {
-          _cutting = false;
-          _cutProgress = 1;
+          _scanPhase = CalibrateScanPhase.locking;
         });
       }
-      await _tickCut(1);
-      _showFloatingTip('屏幕识别成功: x=$x1 y=$y1 w=${x2 - x1 + 1} h=${y2 - y1 + 1} R=$r');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _cutting = false);
+      setState(() {
+        _scanPhase = CalibrateScanPhase.idle;
+      });
       _showFloatingTip('识别失败: $e', error: true);
     }
   }
@@ -763,55 +822,89 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
           Flex(
             direction: pad ? Axis.horizontal : Axis.vertical,
             children: [
-          // 预览区（白底 iOS 风格，壳图居中卡片化）
+          // 预览区（白底 iOS 风格，壳图居中卡片化；状态胶囊放在画布卡片下方，不遮挡力场）
           Expanded(
             child: Container(
               color: AppColors.bg,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: AppColors.isDark
-                          ? Colors.white.withValues(alpha: .10)
-                          : const Color(0xFFE4E7EC),
-                    ),
-                    boxShadow: AppColors.isDark
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: .30),
-                              blurRadius: 26,
-                              offset: const Offset(0, 10),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      // 背景图铺满预览卡（在壳图下面）：壳的透明屏幕区与壳外都会透出背景
-                      if (_bgImagePath != null)
-                        Positioned.fill(
-                          child: Image.file(
-                            File(_bgImagePath!),
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: AppColors.isDark
+                              ? Colors.white.withValues(alpha: .10)
+                              : const Color(0xFFE4E7EC),
                         ),
-                      CalibrateView(
-                        imagePath: _chromaPath ?? widget.imagePath,
-                        imageWidth: _iw,
-                        imageHeight: _ih,
-                        rect: _rect,
-                        cornerR: _cornerR,
-                        onChanged: (r) => setState(() => _rect = r),
+                        boxShadow: AppColors.isDark
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: .30),
+                                  blurRadius: 26,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ]
+                            : null,
                       ),
-                    ],
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        children: [
+                          // 背景图铺满预览卡（在壳图下面）：壳的透明屏幕区与壳外都会透出背景
+                          if (_bgImagePath != null)
+                            Positioned.fill(
+                              child: Image.file(
+                                File(_bgImagePath!),
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          CalibrateView(
+                            imagePath: _chromaPath ?? widget.imagePath,
+                            imageWidth: _iw,
+                            imageHeight: _ih,
+                            rect: _rect,
+                            cornerR: _cornerR,
+                            // 扫描 / 锁定动效期间隐藏原绿色标注框，动效结束恢复
+                            showRect: _scanPhase == CalibrateScanPhase.idle,
+                            onChanged: (r) => setState(() => _rect = r),
+                          ),
+                          // 对焦锁定动效层（不拦截手势）
+                          if (_scanPhase != CalibrateScanPhase.idle)
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CalibrateScanOverlay(
+                                  imageWidth: _iw,
+                                  imageHeight: _ih,
+                                  rect: _rect,
+                                  cornerR: _cornerR,
+                                  phase: _scanPhase,
+                                  lockDurationMs: _lockMs,
+                                  onFinished: _finishScanOverlay,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  // 画布外下方状态条：固定高度，idle 时空占位以保持画布尺寸稳定
+                  SizedBox(
+                    height: 36,
+                    child: Center(
+                      child: CalibrateStatusPill(
+                        phase: _scanPhase,
+                        lockDurationMs: _lockMs,
+                        unit: 1.0,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1061,6 +1154,40 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
                   () => _setCornerR(_cornerR - 1),
                   () => _setCornerR(_cornerR + 1),
                 ),
+                const SizedBox(height: 6),
+                // 正反/多机并排模板：整张壳图居中（不按屏幕孔居中裁切）
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.fillSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('整张壳图居中（正反/多机模板）',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+                            const SizedBox(height: 2),
+                            Text('屏幕孔不在壳图正中时开启，避免导出裁掉背面壳',
+                                style: TextStyle(fontSize: 11, color: AppColors.textSub)),
+                          ],
+                        ),
+                      ),
+                      Transform.scale(
+                        scale: 0.8,
+                        child: Switch(
+                          value: _wrapCase,
+                          activeThumbColor: Colors.white,
+                          activeTrackColor: AppColors.accent,
+                          onChanged: (v) => setState(() => _wrapCase = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1116,14 +1243,6 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
               ),
         ],
       ),
-          // 悬浮抠图进度卡（风格同视频合成台圆环）
-          if (_cutting)
-            Positioned(
-              top: 10,
-              left: 0,
-              right: 0,
-              child: Center(child: _CutProgressCard(progress: _cutProgress)),
-            ),
         ],
       ),
     );
@@ -1316,6 +1435,7 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
         screenW: rw,
         screenH: rh,
         cornerR: _cornerR.round(),
+        wrapCase: _wrapCase,
       );
       await _store.updateParams(t);
       if (!mounted) return;
@@ -1335,6 +1455,7 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
         screenH: rh,
         cornerR: _cornerR.round(),
         isTransparent: widget.transparentMode,
+        wrapCase: _wrapCase,
       );
       if (widget.transparentMode && _bgImagePath != null) {
         await BgPresetStore.put(t.id, BgPreset(imagePath: _bgImagePath));
@@ -1344,102 +1465,4 @@ class _CalibrateScreenState extends State<CalibrateScreen> {
     }
   }
 
-}
-
-// ---------- 抠图悬浮进度卡（风格同视频合成台） ----------
-class _CutProgressCard extends StatelessWidget {
-  final double progress;
-  const _CutProgressCard({required this.progress});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CalRing(progress: progress, size: 46, color: AppColors.accent),
-          const SizedBox(width: 14),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '正在自动识别屏幕区域',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.text),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '${(progress.clamp(0, 1) * 100).toStringAsFixed(0)}%',
-                style: TextStyle(fontSize: 11.5, color: AppColors.textSub),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CalRing extends StatelessWidget {
-  final double progress;
-  final double size;
-  final Color color;
-
-  const _CalRing({required this.progress, required this.size, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _CalRingPainter(progress: progress.clamp(0, 1), color: color),
-      ),
-    );
-  }
-}
-
-class _CalRingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-
-  _CalRingPainter({required this.progress, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 4;
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..color = AppColors.fill;
-    canvas.drawCircle(center, radius, track);
-    final arc = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -3.14159 / 2,
-      3.14159 * 2 * progress,
-      false,
-      arc,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CalRingPainter old) => old.progress != progress;
 }
