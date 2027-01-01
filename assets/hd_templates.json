@@ -2573,8 +2573,8 @@
     "xiaomi_17base": {
       "name": "小米 17",
       "zip": "xiaomi_17base.zip",
-      "size": 1440990,
-      "sha256": "047872f7c16eac058de7d1d94e9d689736951eff9f135390c0a8db06978fa34b",
+      "size": 1680604,
+      "sha256": "6df908f8e23a111c14b29c8c189ceca7ed07c4863a7a0ca67b6ef8fd38d9d4df",
       "colors": {
         "xiaomi_17base_c1": {
           "file": "xiaomi_17base_c1.png",
@@ -2611,6 +2611,38 @@
           "h": 1260,
           "r": 88,
           "wrapCase": true
+        },
+        "xiaomi_17base_c1_front": {
+          "file": "xiaomi_17base_c1_front.png",
+          "x": 19,
+          "y": 19,
+          "w": 580,
+          "h": 1262,
+          "r": 88
+        },
+        "xiaomi_17base_c2_front": {
+          "file": "xiaomi_17base_c2_front.png",
+          "x": 19,
+          "y": 19,
+          "w": 580,
+          "h": 1260,
+          "r": 88
+        },
+        "xiaomi_17base_c3_front": {
+          "file": "xiaomi_17base_c3_front.png",
+          "x": 19,
+          "y": 19,
+          "w": 580,
+          "h": 1260,
+          "r": 88
+        },
+        "xiaomi_17base_c4_front": {
+          "file": "xiaomi_17base_c4_front.png",
+          "x": 19,
+          "y": 19,
+          "w": 581,
+          "h": 1260,
+          "r": 88
         }
       }
     }

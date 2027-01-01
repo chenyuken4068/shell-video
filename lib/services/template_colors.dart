@@ -387,9 +387,17 @@ const Map<String, List<ColorVariant>> kColorVariants = {
   ],
   // ── 小米 17（正反双面）──
   'builtin_xiaomi_17base_c1': [
+    ColorVariant('冰融蓝', 'builtin_xiaomi_17base_c1_front', 0xFFAEBBC5),
+
     ColorVariant('冰融蓝双', 'builtin_xiaomi_17base_c1', 0xFFAEBBC5),
+    ColorVariant('白色', 'builtin_xiaomi_17base_c2_front', 0xFFC9CACA),
+
     ColorVariant('白色双', 'builtin_xiaomi_17base_c2', 0xFFC9CACA),
+    ColorVariant('雪山粉', 'builtin_xiaomi_17base_c3_front', 0xFFD4C0C0),
+
     ColorVariant('雪山粉双', 'builtin_xiaomi_17base_c3', 0xFFD4C0C0),
+    ColorVariant('黑色', 'builtin_xiaomi_17base_c4_front', 0xFF3C3E40),
+
     ColorVariant('黑色双', 'builtin_xiaomi_17base_c4', 0xFF3C3E40),
   ],
 };
@@ -662,4 +670,8 @@ const Map<String, String> kTemplateDisplayFile = {
   'builtin_xiaomi_17base_c2': 'assets/templates/xiaomi_17base_c2_display.webp',
   'builtin_xiaomi_17base_c3': 'assets/templates/xiaomi_17base_c3_display.webp',
   'builtin_xiaomi_17base_c4': 'assets/templates/xiaomi_17base_c4_display.webp',
+  'builtin_xiaomi_17base_c1_front': 'assets/templates/xiaomi_17base_c1_front_display.webp',
+  'builtin_xiaomi_17base_c2_front': 'assets/templates/xiaomi_17base_c2_front_display.webp',
+  'builtin_xiaomi_17base_c3_front': 'assets/templates/xiaomi_17base_c3_front_display.webp',
+  'builtin_xiaomi_17base_c4_front': 'assets/templates/xiaomi_17base_c4_front_display.webp',
 };

@@ -540,7 +540,7 @@ void main() {
               reason: '${c.key} 圆角过大');
         }
       }
-      expect(colors, 265);
+      expect(colors, 269);
     });
 
     test('颜色变体表：基准色在变体表内、每个变体都有展示图且都在 HD 或内置清单中', () {
@@ -578,7 +578,7 @@ void main() {
         }
       }
       expect(groups, 41);
-      expect(variants, 257);
+      expect(variants, 261);
     });
 
     test('异常双机配色不开放切换，幽灵机型入口已移除', () {
@@ -650,7 +650,7 @@ void main() {
       final map = RegExp(r"'(builtin_[a-z0-9_]+)':\s*'([^']+\.(?:png|webp))'")
           .allMatches(src)
           .toList();
-      expect(map.length, 266);
+      expect(map.length, 270);
       for (final m in map) {
         final f = File('${root.path}/${m.group(2)}');
         expect(f.existsSync(), isTrue, reason: '死链 ${m.group(2)}');

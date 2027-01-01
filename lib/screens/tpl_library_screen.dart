@@ -1662,7 +1662,11 @@ class _ModelCard extends StatelessWidget {
     // ① 优先用「正反展示图」（assets 里的 _display.webp）
     final disp = kTemplateDisplayFile[model.templateId];
     if (disp != null && disp.isNotEmpty) {
-      final vs = kColorVariants[model.templateId];
+      final allVs = kColorVariants[model.templateId];
+      // 颜色圆点只取「正面」配色的取色（去掉「XX双」双面变体，避免同色重复一堆）；
+      // 若该机型只有双面配色（如小米 17），则照旧显示全部
+      final frontVs = allVs?.where((c) => !c.name.endsWith('双')).toList();
+      final vs = (frontVs != null && frontVs.isNotEmpty) ? frontVs : allVs;
       return Stack(
         fit: StackFit.expand,
         children: [
