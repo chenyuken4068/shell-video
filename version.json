@@ -1,10 +1,10 @@
 {
-  "version": "3.3.16",
-  "build": "416",
-  "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.16.apk",
+  "version": "3.3.17",
+  "build": "419",
+  "apkUrl": "https://github.com/chenyuken4068/shell-video/releases/latest/download/ShellVideo_3.3.17.apk",
   "releaseUrl": "https://github.com/chenyuken4068/shell-video/releases/latest",
-  "size": "27 MB",
-  "date": "2026-12-29",
+  "size": "29 MB",
+  "date": "2027-01-01",
   "notes": [
     [
       "§",
@@ -12,11 +12,11 @@
     ],
     [
       "1",
-      "合成台新增「合成动效」"
+      "模板库新增 双面模板，单面与正反壳可一键切换（更新后需要重新删除模板下载）"
     ],
     [
       "2",
-      "导入与标定新增「AT 力场锁定」动效"
+      "新增更新提示标签"
     ],
     [
       "§",
@@ -24,7 +24,7 @@
     ],
     [
       "3",
-      "优化标定状态提示标签"
+      "优化合成台背景和视频图片卡片效果"
     ],
     [
       "§",
@@ -32,11 +32,7 @@
     ],
     [
       "4",
-      "适配正反并排 / 多机并排透明模板：自动识别内部透明连通域作为屏幕孔，修复导入标定误判"
-    ],
-    [
-      "5",
-      "修复并排模板合成与导出时画面被裁到右侧屏幕的问题"
+      "修复正反双面模板导出时按屏幕孔居中导致构图偏移的问题"
     ]
   ]
 }
