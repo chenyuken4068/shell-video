@@ -27,6 +27,7 @@ import '../widgets/media_card.dart' show SaveToastKind, showSaveToast;
 
 import 'tpl_library_screen.dart';
 import '../widgets/live_badge.dart';
+import 'update_screen.dart';
 
 
 
@@ -58,6 +59,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     gTab.addListener(_onTab);
     _loadRecent();
+    // 静默检查更新：有新版本才在右上角显示提示（失败/无更新不占位）
+    checkAppUpdateOnStart();
   }
 
   @override
@@ -70,7 +73,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 切回「创作」时刷新最近作品（IndexedStack 会保活，需要手动刷新）
   void _onTab() {
-    if (gTab.value == 0) _loadRecent();
+    if (gTab.value == 0) {
+      _loadRecent();
+      // 5 分钟内节流；离开创作页期间远处发布了新版本，切回时会补上提示
+      checkAppUpdateOnStart();
+    }
   }
 
 
@@ -617,6 +624,65 @@ class _HomeScreenState extends State<HomeScreen> {
     return out;
   }
 
+  /// 右上角更新提示：仅 gUpdateAvailable 为 true 时渲染（方案 A 文字胶囊 + 红点）
+  Widget _updatePrompt() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: gUpdateAvailable,
+      builder: (context, hasUpdate, _) {
+        if (!hasUpdate) return const SizedBox.shrink();
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const UpdateScreen()),
+          ),
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(
+              color: AppColors.card.withValues(alpha: .94),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: AppColors.divider, width: 1.4),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                      alpha: AppColors.isDark ? .28 : .08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFF3B30),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '有新版本',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+                const SizedBox(width: 1),
+                Icon(Icons.chevron_right_rounded,
+                    size: 14, color: AppColors.textSub),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = isPadLandscape(context);
@@ -774,6 +840,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
           ),
 
+        ),
+        // 右上角更新提示：仅有新版本时出现；不占位、不挡标题
+        Positioned(
+          top: 40,
+          right: outer ? kFoldOuterDockInset : 20,
+          child: _updatePrompt(),
         ),
 
       ],

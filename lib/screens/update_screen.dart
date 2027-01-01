@@ -67,6 +67,149 @@ bool isRemoteUpdateAvailable({
   return (int.tryParse(remoteBuild) ?? 0) > (int.tryParse(currentBuild) ?? 0);
 }
 
+/// 全局：当前是否有可更新版本（创作页右上角「有新版本」提示监听）
+final ValueNotifier<bool> gUpdateAvailable = ValueNotifier<bool>(false);
+
+Future<void>? _updateCheckInFlight;
+int _lastUpdateCheckMs = 0;
+
+/// 后台静默检查更新：只更新 [gUpdateAvailable]，不弹窗、不阻塞界面。
+/// [minInterval] 内重复调用直接跳过，避免每次切页都请求清单。
+Future<void> checkAppUpdateOnStart({
+  Duration minInterval = const Duration(minutes: 5),
+}) {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (_updateCheckInFlight != null) return _updateCheckInFlight!;
+  if (now - _lastUpdateCheckMs < minInterval.inMilliseconds) {
+    return Future.value();
+  }
+  _lastUpdateCheckMs = now;
+  final fut = _runSilentUpdateCheck().whenComplete(() {
+    _updateCheckInFlight = null;
+  });
+  _updateCheckInFlight = fut;
+  return fut;
+}
+
+Future<void> _runSilentUpdateCheck() async {
+  try {
+    var source = 'proxy';
+    try {
+      final s = await SettingsStore().load();
+      source = s.updateSource == 'direct' ? 'direct' : 'proxy';
+    } catch (_) {}
+    var cur = '';
+    var build = '';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      cur = info.version;
+      build = info.buildNumber;
+    } catch (_) {}
+    final m = await _fetchManifestBySource(source);
+    if (m == null) return; // 网络失败保留现有状态，不把已有提示闪掉
+    final latest = (m['version'] as String?)?.trim() ?? '';
+    final remoteBuild = (m['build'] ?? '').toString();
+    final has = isRemoteUpdateAvailable(
+      currentVersion: cur,
+      currentBuild: build,
+      remoteVersion: latest,
+      remoteBuild: remoteBuild,
+    );
+    gUpdateAvailable.value = has;
+    AppLog.i('静默更新检查: 当前=$cur 远程=$latest 有更新=$has');
+  } catch (e) {
+    AppLog.i('静默更新检查失败: $e');
+  }
+}
+
+/// 按更新源拉取版本清单；全部失败返回 null
+Future<Map<String, dynamic>?> _fetchManifestBySource(
+  String source, {
+  void Function(String source)? onSource,
+}) async {
+  // GitHub 直连：只走 raw.githubusercontent.com（海外/直连网络）
+  if (source == 'direct') {
+    try {
+      final body = await _getText(kVersionJsonUrl);
+      if (body != null) {
+        final m = jsonDecode(body);
+        if (m is Map<String, dynamic>) {
+          onSource?.call('raw直连');
+          return m;
+        }
+      }
+    } catch (e) {
+      AppLog.i('raw直连 失败: $e');
+    }
+    return null;
+  }
+  // 国内代理：GitHub 内容 API → jsDelivr CDN → gh-proxy 代理 raw
+  try {
+    final body = await _getText(_apiContentsUrl(), headers: {
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': 'ShellVideoApp',
+    });
+    if (body != null) {
+      final j = jsonDecode(body) as Map<String, dynamic>;
+      if (j['content'] is String) {
+        final b64 = (j['content'] as String).replaceAll(RegExp(r"\s"), "");
+        final txt = utf8.decode(base64Decode(b64));
+        final m = jsonDecode(txt);
+        if (m is Map<String, dynamic>) {
+          onSource?.call('api.github.com');
+          return m;
+        }
+      }
+    }
+  } catch (e) {
+    AppLog.i('api.github.com 失败: $e');
+  }
+  // ② jsDelivr CDN 镜像
+  for (final host in const ['gcore.jsdelivr.net', 'fastly.jsdelivr.net']) {
+    try {
+      final body = await _getText(_jsdelivrUrl(host));
+      if (body != null) {
+        final m = jsonDecode(body);
+        if (m is Map<String, dynamic>) {
+          onSource?.call(host);
+          return m;
+        }
+      }
+    } catch (e) {
+      AppLog.i('$host 失败: $e');
+    }
+  }
+  // ③ gh-proxy 代理 raw（国内兜底）
+  try {
+    final body = await _getText('https://gh-proxy.com/$kVersionJsonUrl');
+    if (body != null) {
+      final m = jsonDecode(body);
+      if (m is Map<String, dynamic>) {
+        onSource?.call('gh-proxy');
+        return m;
+      }
+    }
+  } catch (e) {
+    AppLog.i('gh-proxy raw 失败: $e');
+  }
+  return null;
+}
+
+Future<String?> _getText(String url, {Map<String, String>? headers}) async {
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 6);
+  try {
+    final req = await client.getUrl(Uri.parse(url));
+    req.headers.set('User-Agent', 'ShellVideoApp');
+    headers?.forEach((k, v) => req.headers.set(k, v));
+    final res = await req.close().timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) return null;
+    return await res.transform(utf8.decoder).join();
+  } finally {
+    client.close();
+  }
+}
+
 /// 版本更新页（二级页面）：参考 ColorOS / HyperOS 更新页
 /// 两种状态：有新版本（Hero + 更新内容 + 立即更新）/ 已是最新（勾 + 版本信息 + 检查更新）
 class UpdateScreen extends StatefulWidget {
@@ -174,88 +317,11 @@ class _UpdateScreenState extends State<UpdateScreen>
   }
 
   /// 按当前更新源拉取版本清单；全部失败返回 null
-  Future<Map<String, dynamic>?> _fetchManifest() async {
-    // GitHub 直连：只走 raw.githubusercontent.com（海外/直连网络）
-    if (_source == 'direct') {
-      try {
-        final body = await _get(kVersionJsonUrl);
-        if (body != null) {
-          final m = jsonDecode(body);
-          if (m is Map<String, dynamic>) {
-            _lastSource = 'raw直连';
-            return m;
-          }
-        }
-      } catch (e) {
-        AppLog.i('raw直连 失败: $e');
-      }
-      return null;
-    }
-    // 国内代理：GitHub 内容 API → jsDelivr CDN → gh-proxy 代理 raw
-    try {
-      final body = await _get(_apiContentsUrl(), headers: {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'ShellVideoApp',
-      });
-      if (body != null) {
-        final j = jsonDecode(body) as Map<String, dynamic>;
-        if (j['content'] is String) {
-          final b64 = (j['content'] as String).replaceAll(RegExp(r"\s"), "");
-          final txt = utf8.decode(base64Decode(b64));
-          final m = jsonDecode(txt);
-          if (m is Map<String, dynamic>) {
-            _lastSource = 'api.github.com';
-            return m;
-          }
-        }
-      }
-    } catch (e) {
-      AppLog.i('api.github.com 失败: $e');
-    }
-    // ② jsDelivr CDN 镜像
-    for (final host in const ['gcore.jsdelivr.net', 'fastly.jsdelivr.net']) {
-      try {
-        final body = await _get(_jsdelivrUrl(host));
-        if (body != null) {
-          final m = jsonDecode(body);
-          if (m is Map<String, dynamic>) {
-            _lastSource = host;
-            return m;
-          }
-        }
-      } catch (e) {
-        AppLog.i('$host 失败: $e');
-      }
-    }
-    // ③ gh-proxy 代理 raw（国内兜底）
-    try {
-      final body = await _get('https://gh-proxy.com/$kVersionJsonUrl');
-      if (body != null) {
-        final m = jsonDecode(body);
-        if (m is Map<String, dynamic>) {
-          _lastSource = 'gh-proxy';
-          return m;
-        }
-      }
-    } catch (e) {
-      AppLog.i('gh-proxy raw 失败: $e');
-    }
-    return null;
-  }
-
-  Future<String?> _get(String url, {Map<String, String>? headers}) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 6);
-    try {
-      final req = await client.getUrl(Uri.parse(url));
-      req.headers.set('User-Agent', 'ShellVideoApp');
-      headers?.forEach((k, v) => req.headers.set(k, v));
-      final res = await req.close().timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return null;
-      return await res.transform(utf8.decoder).join();
-    } finally {
-      client.close();
-    }
+  Future<Map<String, dynamic>?> _fetchManifest() {
+    return _fetchManifestBySource(
+      _source,
+      onSource: (s) => _lastSource = s,
+    );
   }
 
 
@@ -309,6 +375,8 @@ class _UpdateScreenState extends State<UpdateScreen>
       remoteVersion: latest,
       remoteBuild: remoteBuild,
     );
+    // 同步创作页右上角更新提示；网络失败（m == null）时保留原状态
+    if (m != null) gUpdateAvailable.value = hasNew;
     if (hasNew) {
       try {
         final f = await ApkDownloader.cachedApk(latest);

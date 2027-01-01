@@ -65,13 +65,38 @@ mixin TransparentPart on State<ComposeScreen> {
     required double blurValue,
   }) {
     final usable = (sourcePath ?? '').isNotEmpty && canvasW > 0 && canvasH > 0;
-    final key = usable
-        ? '$sourcePath|${canvasW}x$canvasH|${blurValue.round()}'
-        : null;
-    if (key == _ambientKey) return;
-    final sourceChanged = _ambientReqSrc != sourcePath ||
-        _ambientReqW != canvasW ||
-        _ambientReqH != canvasH;
+    if (!usable) {
+      if (_ambientKey == null && ambientBgPath == null && !autoPickLoading) return;
+      _ambientDebounce?.cancel();
+      _ambientSeq++;
+      _ambientKey = null;
+      _ambientReqSrc = null;
+      _ambientReqW = 0;
+      _ambientReqH = 0;
+      _ambientFuture = null;
+      ambientBgPath = null;
+      autoPickLoading = false;
+      return;
+    }
+    // 环境背景只由「素材来源 + 画布宽高比 + 模糊度」决定（输出长边固定 640）。
+    // 设计壳移动/缩放只改画布像素尺寸、不改比例：直接复用已生成的背景，不重算、不闪白。
+    if (_ambientKey != null &&
+        AmbientBackground.isSameScene(
+          prevSource: _ambientReqSrc,
+          prevW: _ambientReqW,
+          prevH: _ambientReqH,
+          prevBlur: _ambientReqBlur,
+          sourcePath: sourcePath,
+          canvasW: canvasW,
+          canvasH: canvasH,
+          blurValue: blurValue,
+        )) {
+      _ambientReqW = canvasW;
+      _ambientReqH = canvasH;
+      return;
+    }
+    final key = '$sourcePath|${canvasW}x$canvasH|${blurValue.round()}';
+    final sourceChanged = _ambientReqSrc != sourcePath;
     _ambientKey = key;
     _ambientReqSrc = sourcePath;
     _ambientReqW = canvasW;
@@ -79,12 +104,7 @@ mixin TransparentPart on State<ComposeScreen> {
     _ambientReqBlur = blurValue;
     _ambientDebounce?.cancel();
     final seq = ++_ambientSeq;
-    if (key == null) {
-      _ambientFuture = null;
-      ambientBgPath = null;
-      autoPickLoading = false;
-      return;
-    }
+    // 仅素材真的换了才清空旧背景；比例或模糊变化先保留旧图过渡，新图好了再替换
     if (sourceChanged) ambientBgPath = null;
     autoPickLoading = true;
     _ambientDebounce = Timer(const Duration(milliseconds: 90), () {
@@ -127,6 +147,9 @@ mixin TransparentPart on State<ComposeScreen> {
     _ambientDebounce?.cancel();
     _ambientSeq++;
     _ambientKey = null;
+    _ambientReqSrc = null;
+    _ambientReqW = 0;
+    _ambientReqH = 0;
     _ambientFuture = null;
     ambientBgPath = null;
     autoPickLoading = false;

@@ -83,8 +83,30 @@ class TemplateStore {
       final fileName = spec['file'].toString();
       final displayName = (spec['name'] ?? slug).toString();
       final id = 'builtin_$slug';
-      // 已存在则跳过（不做任何自动校正）
-      if (list.any((e) => e['id'] == id)) continue;
+      // 已存在则保留用户标定，只同步名称/透明/整壳居中等非标定元数据
+      final oldIdx = list.indexWhere((e) => e['id'] == id);
+      if (oldIdx >= 0) {
+        final old = list[oldIdx];
+        var dirty = false;
+        if (old['name'] != displayName) {
+          old['name'] = displayName;
+          dirty = true;
+        }
+        if (old['isTransparent'] != (spec['transparent'] == true)) {
+          old['isTransparent'] = spec['transparent'] == true;
+          dirty = true;
+        }
+        if (old['wrapCase'] != (spec['wrapCase'] == true)) {
+          old['wrapCase'] = spec['wrapCase'] == true;
+          dirty = true;
+        }
+        if (old['builtIn'] != true) {
+          old['builtIn'] = true;
+          dirty = true;
+        }
+        if (dirty) changed = true;
+        continue;
+      }
 
 
       final asset = 'assets/templates/$fileName';
@@ -109,6 +131,7 @@ class TemplateStore {
         'cornerR2': spec['r2'] ?? 0,
         'builtIn': true,
         'isTransparent': spec['transparent'] == true,
+        'wrapCase': spec['wrapCase'] == true,
       });
       changed = true;
     }

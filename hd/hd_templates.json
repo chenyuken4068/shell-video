@@ -270,8 +270,8 @@
     "oneplus13": {
       "name": "一加 13",
       "zip": "oneplus13.zip",
-      "size": 2643083,
-      "sha256": "f553f575fb58c7101dab2955c592f6c234ff00aa542a3189271cced95cf172fe",
+      "size": 13095927,
+      "sha256": "eca61a80a934abb40f29bc4f7c678344f4c7373e6b36ad4042de7f7fd9fd580a",
       "colors": {
         "oneplus13_bailu": {
           "file": "oneplus13_bailu.png",
@@ -296,14 +296,41 @@
           "w": 1804,
           "h": 3931,
           "r": 134
+        },
+        "oneplus13_bailu_dual": {
+          "file": "oneplus13_bailu_dual.png",
+          "x": 1406,
+          "y": 177,
+          "w": 1213,
+          "h": 2643,
+          "r": 102,
+          "wrapCase": true
+        },
+        "oneplus13_landiao_dual": {
+          "file": "oneplus13_landiao_dual.png",
+          "x": 1404,
+          "y": 179,
+          "w": 1213,
+          "h": 2640,
+          "r": 102,
+          "wrapCase": true
+        },
+        "oneplus13_heiyao_dual": {
+          "file": "oneplus13_heiyao_dual.png",
+          "x": 1416,
+          "y": 177,
+          "w": 1214,
+          "h": 2642,
+          "r": 102,
+          "wrapCase": true
         }
       }
     },
     "oneplus13t": {
       "name": "一加 13T",
       "zip": "oneplus13t.zip",
-      "size": 3446503,
-      "sha256": "10479c9223b100bcb7a628963bf670755bc85a5b59171b1fc6a09dbd8e9eca63",
+      "size": 4718584,
+      "sha256": "915b562ef3bd9e7c987fc3b12050b6fd490d5ae5beddb43cc4f54dcfa85d8de6",
       "colors": {
         "oneplus13t_yunmo": {
           "file": "oneplus13t_yunmo.png",
@@ -328,14 +355,41 @@
           "w": 1804,
           "h": 3905,
           "r": 187
+        },
+        "oneplus13t_yunmo_dual": {
+          "file": "oneplus13t_yunmo_dual.png",
+          "x": 675,
+          "y": 151,
+          "w": 522,
+          "h": 1133,
+          "r": 62,
+          "wrapCase": true
+        },
+        "oneplus13t_pengran_dual": {
+          "file": "oneplus13t_pengran_dual.png",
+          "x": 675,
+          "y": 150,
+          "w": 522,
+          "h": 1134,
+          "r": 62,
+          "wrapCase": true
+        },
+        "oneplus13t_chenwu_dual": {
+          "file": "oneplus13t_chenwu_dual.png",
+          "x": 674,
+          "y": 152,
+          "w": 523,
+          "h": 1132,
+          "r": 60,
+          "wrapCase": true
         }
       }
     },
     "oneplus15": {
       "name": "一加 15",
       "zip": "oneplus15.zip",
-      "size": 3042187,
-      "sha256": "476441487bdc4bdf99681c701ae708c04afabae19550d59e9c42a236e9c59ec9",
+      "size": 4368655,
+      "sha256": "fe0818eb12036dedb2eaa44de98e3bf498bb54d12395e8a2a00f37e424bd3999",
       "colors": {
         "oneplus15_yuansha": {
           "file": "oneplus15_yuansha.png",
@@ -360,14 +414,41 @@
           "w": 1805,
           "h": 3918,
           "r": 213
+        },
+        "oneplus15_yuansha_dual": {
+          "file": "oneplus15_yuansha_dual.png",
+          "x": 650,
+          "y": 138,
+          "w": 536,
+          "h": 1165,
+          "r": 70,
+          "wrapCase": true
+        },
+        "oneplus15_juedui_dual": {
+          "file": "oneplus15_juedui_dual.png",
+          "x": 650,
+          "y": 138,
+          "w": 535,
+          "h": 1165,
+          "r": 70,
+          "wrapCase": true
+        },
+        "oneplus15_wuguang_dual": {
+          "file": "oneplus15_wuguang_dual.png",
+          "x": 650,
+          "y": 137,
+          "w": 535,
+          "h": 1162,
+          "r": 70,
+          "wrapCase": true
         }
       }
     },
     "oneplus15t": {
       "name": "一加 15T",
       "zip": "oneplus15t.zip",
-      "size": 3165611,
-      "sha256": "1cfb96542012ffe2bc54094386000de22c0831a61e78bda1583f58f7c1150bd8",
+      "size": 4603305,
+      "sha256": "e0a2a1bcdef6bd377e55a9bd3ea0a41853affd976f307113360724377cd2fdc9",
       "colors": {
         "oneplus15t_songchi": {
           "file": "oneplus15t_songchi.png",
@@ -392,14 +473,41 @@
           "w": 1804,
           "h": 3911,
           "r": 207
+        },
+        "oneplus15t_songchi_dual": {
+          "file": "oneplus15t_songchi_dual.png",
+          "x": 662,
+          "y": 147,
+          "w": 530,
+          "h": 1150,
+          "r": 68,
+          "wrapCase": true
+        },
+        "oneplus15t_zhiyu_dual": {
+          "file": "oneplus15t_zhiyu_dual.png",
+          "x": 661,
+          "y": 145,
+          "w": 530,
+          "h": 1150,
+          "r": 68,
+          "wrapCase": true
+        },
+        "oneplus15t_chuncui_dual": {
+          "file": "oneplus15t_chuncui_dual.png",
+          "x": 661,
+          "y": 145,
+          "w": 530,
+          "h": 1150,
+          "r": 68,
+          "wrapCase": true
         }
       }
     },
     "oneplus16": {
       "name": "一加 16",
       "zip": "oneplus16.zip",
-      "size": 2757854,
-      "sha256": "98cd98873654cc1147345b7ecb91117630fcc9291338e0ac66670dd4f62e37ea",
+      "size": 7937027,
+      "sha256": "5473bb08421dc5fecdab793c4aae26e5b7d7981eaeb6351f53418279e72b0603",
       "colors": {
         "oneplus16_mingri": {
           "file": "oneplus16_mingri.png",
@@ -424,14 +532,41 @@
           "w": 1804,
           "h": 3937,
           "r": 248
+        },
+        "oneplus16_mingri_dual": {
+          "file": "oneplus16_mingri_dual.png",
+          "x": 1186,
+          "y": 125,
+          "w": 1028,
+          "h": 2248,
+          "r": 138,
+          "wrapCase": true
+        },
+        "oneplus16_huoxing_dual": {
+          "file": "oneplus16_huoxing_dual.png",
+          "x": 1186,
+          "y": 127,
+          "w": 1028,
+          "h": 2244,
+          "r": 137,
+          "wrapCase": true
+        },
+        "oneplus16_heian_dual": {
+          "file": "oneplus16_heian_dual.png",
+          "x": 1184,
+          "y": 125,
+          "w": 1030,
+          "h": 2248,
+          "r": 142,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx10promax": {
       "name": "Find X10 Pro Max",
       "zip": "oppo_findx10promax.zip",
-      "size": 2893370,
-      "sha256": "d108d98848153ed439cb0a9750bcf6d0467bec0de4f9141dfe8274c13f273c86",
+      "size": 6666631,
+      "sha256": "43b4fca93046624d7f1dcefaf66cae742e65ed733f00c6606d2028590f451ce4",
       "colors": {
         "oppo_findx10promax_warmorange": {
           "file": "oppo_findx10promax_warmorange.png",
@@ -456,6 +591,33 @@
           "w": 1805,
           "h": 3924,
           "r": 248
+        },
+        "oppo_findx10promax_warmorange_dual": {
+          "file": "oppo_findx10promax_warmorange_dual.png",
+          "x": 853,
+          "y": 112,
+          "w": 724,
+          "h": 1575,
+          "r": 100,
+          "wrapCase": true
+        },
+        "oppo_findx10promax_moonwhite_dual": {
+          "file": "oppo_findx10promax_moonwhite_dual.png",
+          "x": 853,
+          "y": 112,
+          "w": 725,
+          "h": 1576,
+          "r": 100,
+          "wrapCase": true
+        },
+        "oppo_findx10promax_lighttitanium_dual": {
+          "file": "oppo_findx10promax_lighttitanium_dual.png",
+          "x": 853,
+          "y": 112,
+          "w": 724,
+          "h": 1575,
+          "r": 102,
+          "wrapCase": true
         }
       }
     },
@@ -582,8 +744,8 @@
     "oppo_findx8s": {
       "name": "Find X8s",
       "zip": "oppo_findx8s.zip",
-      "size": 3110851,
-      "sha256": "da24fca09055f0ce9bd3fad481f7655b0fcfe44cda5cd89eec410900cc985d02",
+      "size": 7753672,
+      "sha256": "d50b00950675bffccf1c9ae6400feaacc790b9da1ec7d75897c39877eb1d1d88",
       "colors": {
         "oppo_findx8s_black": {
           "file": "oppo_findx8s_black.png",
@@ -616,14 +778,50 @@
           "w": 1804,
           "h": 3925,
           "r": 173
+        },
+        "oppo_findx8s_black_dual": {
+          "file": "oppo_findx8s_black_dual.png",
+          "x": 1192,
+          "y": 148,
+          "w": 1060,
+          "h": 2302,
+          "r": 114,
+          "wrapCase": true
+        },
+        "oppo_findx8s_moonwhite2_dual": {
+          "file": "oppo_findx8s_moonwhite2_dual.png",
+          "x": 1192,
+          "y": 146,
+          "w": 1058,
+          "h": 2302,
+          "r": 114,
+          "wrapCase": true
+        },
+        "oppo_findx8s_islandblue_dual": {
+          "file": "oppo_findx8s_islandblue_dual.png",
+          "x": 1194,
+          "y": 150,
+          "w": 1058,
+          "h": 2302,
+          "r": 114,
+          "wrapCase": true
+        },
+        "oppo_findx8s_sakura_dual": {
+          "file": "oppo_findx8s_sakura_dual.png",
+          "x": 1185,
+          "y": 149,
+          "w": 1058,
+          "h": 2302,
+          "r": 114,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx8ultra": {
       "name": "Find X8 Ultra",
       "zip": "oppo_findx8ultra.zip",
-      "size": 3128724,
-      "sha256": "548b0a818be451c6f057a3060e61c9b1a8c0680d2733dcffb22207ed0f8f32e6",
+      "size": 4365990,
+      "sha256": "80c61b0178fefd2eb288e1b0b44da959987cd72db380a871f15314543f42c5ed",
       "colors": {
         "oppo_findx8ultra_black": {
           "file": "oppo_findx8ultra_black.png",
@@ -648,14 +846,41 @@
           "w": 1805,
           "h": 3962,
           "r": 130
+        },
+        "oppo_findx8ultra_black_dual": {
+          "file": "oppo_findx8ultra_black_dual.png",
+          "x": 690,
+          "y": 144,
+          "w": 525,
+          "h": 1153,
+          "r": 42,
+          "wrapCase": true
+        },
+        "oppo_findx8ultra_dawn_dual": {
+          "file": "oppo_findx8ultra_dawn_dual.png",
+          "x": 691,
+          "y": 143,
+          "w": 524,
+          "h": 1151,
+          "r": 42,
+          "wrapCase": true
+        },
+        "oppo_findx8ultra_moonwhite2_dual": {
+          "file": "oppo_findx8ultra_moonwhite2_dual.png",
+          "x": 689,
+          "y": 143,
+          "w": 525,
+          "h": 1153,
+          "r": 42,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx9": {
       "name": "Find X9",
       "zip": "oppo_findx9.zip",
-      "size": 3380267,
-      "sha256": "817158f375e3e5409b639ded7689d4427bda5956b5f9af706079e2cde819f172",
+      "size": 6588477,
+      "sha256": "9b961b7e066d15699e5fb8a9253cc85f5bfdbf3a40c2749716d52dc67135cde1",
       "colors": {
         "oppo_findx9_titanium": {
           "file": "oppo_findx9_titanium.png",
@@ -688,14 +913,50 @@
           "w": 1804,
           "h": 3948,
           "r": 212
+        },
+        "oppo_findx9_titanium_dual": {
+          "file": "oppo_findx9_titanium_dual.png",
+          "x": 879,
+          "y": 91,
+          "w": 785,
+          "h": 1718,
+          "r": 98,
+          "wrapCase": true
+        },
+        "oppo_findx9_red_dual": {
+          "file": "oppo_findx9_red_dual.png",
+          "x": 879,
+          "y": 90,
+          "w": 784,
+          "h": 1717,
+          "r": 98,
+          "wrapCase": true
+        },
+        "oppo_findx9_fogblack_dual": {
+          "file": "oppo_findx9_fogblack_dual.png",
+          "x": 877,
+          "y": 91,
+          "w": 786,
+          "h": 1718,
+          "r": 98,
+          "wrapCase": true
+        },
+        "oppo_findx9_frostwhite_dual": {
+          "file": "oppo_findx9_frostwhite_dual.png",
+          "x": 878,
+          "y": 91,
+          "w": 785,
+          "h": 1718,
+          "r": 98,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx9pro": {
       "name": "Find X9 Pro",
       "zip": "oppo_findx9pro.zip",
-      "size": 2525308,
-      "sha256": "3a71c1c9c0165dd66f0ac9d553aafb9e82be590891dcdbf60ee672b8b5d5d249",
+      "size": 3498282,
+      "sha256": "2a89feed6648c46805c6ca8c1304d4cbe5a778fdd3c47fc51db64b5e5ece7115",
       "colors": {
         "oppo_findx9pro_titanium": {
           "file": "oppo_findx9pro_titanium.png",
@@ -720,14 +981,41 @@
           "w": 1806,
           "h": 3917,
           "r": 224
+        },
+        "oppo_findx9pro_titanium_dual": {
+          "file": "oppo_findx9pro_titanium_dual.png",
+          "x": 671,
+          "y": 147,
+          "w": 528,
+          "h": 1146,
+          "r": 72,
+          "wrapCase": true
+        },
+        "oppo_findx9pro_red_dual": {
+          "file": "oppo_findx9pro_red_dual.png",
+          "x": 671,
+          "y": 147,
+          "w": 528,
+          "h": 1146,
+          "r": 72,
+          "wrapCase": true
+        },
+        "oppo_findx9pro_frostwhite_dual": {
+          "file": "oppo_findx9pro_frostwhite_dual.png",
+          "x": 672,
+          "y": 147,
+          "w": 528,
+          "h": 1146,
+          "r": 72,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx9spro": {
       "name": "Find X9S Pro",
       "zip": "oppo_findx9spro.zip",
-      "size": 3849581,
-      "sha256": "8c215456a8f8dd7a333db1f34eff054fd6ff0a7558cb006cf710ace1315faa50",
+      "size": 7165289,
+      "sha256": "72e1135953e16516bf91aef127c661706c6d6b1108f07ecae136577e566c633f",
       "colors": {
         "oppo_findx9spro_cyan": {
           "file": "oppo_findx9spro_cyan.png",
@@ -760,14 +1048,50 @@
           "w": 1804,
           "h": 3902,
           "r": 218
+        },
+        "oppo_findx9spro_cyan_dual": {
+          "file": "oppo_findx9spro_cyan_dual.png",
+          "x": 837,
+          "y": 108,
+          "w": 778,
+          "h": 1684,
+          "r": 104,
+          "wrapCase": true
+        },
+        "oppo_findx9spro_orange_dual": {
+          "file": "oppo_findx9spro_orange_dual.png",
+          "x": 836,
+          "y": 110,
+          "w": 778,
+          "h": 1681,
+          "r": 104,
+          "wrapCase": true
+        },
+        "oppo_findx9spro_nativetitanium_dual": {
+          "file": "oppo_findx9spro_nativetitanium_dual.png",
+          "x": 842,
+          "y": 109,
+          "w": 774,
+          "h": 1679,
+          "r": 104,
+          "wrapCase": true
+        },
+        "oppo_findx9spro_freewhite_dual": {
+          "file": "oppo_findx9spro_freewhite_dual.png",
+          "x": 839,
+          "y": 108,
+          "w": 777,
+          "h": 1681,
+          "r": 104,
+          "wrapCase": true
         }
       }
     },
     "oppo_findx9ultra": {
       "name": "Find X9 Ultra",
       "zip": "oppo_findx9ultra.zip",
-      "size": 2319547,
-      "sha256": "44e8b0fb22fdd9f5400f07e5385126a75e04c4ce01dd67c5d8e11b961b6fea70",
+      "size": 6683957,
+      "sha256": "462df46e18c3a1c163c4d75f8effd54e1d796de1042ccdfbad62b25ae329693e",
       "colors": {
         "oppo_findx9ultra_tundra": {
           "file": "oppo_findx9ultra_tundra.png",
@@ -792,14 +1116,41 @@
           "w": 1805,
           "h": 3959,
           "r": 143
+        },
+        "oppo_findx9ultra_tundra_dual": {
+          "file": "oppo_findx9ultra_tundra_dual.png",
+          "x": 908,
+          "y": 127,
+          "w": 749,
+          "h": 1643,
+          "r": 64,
+          "wrapCase": true
+        },
+        "oppo_findx9ultra_glacier_dual": {
+          "file": "oppo_findx9ultra_glacier_dual.png",
+          "x": 908,
+          "y": 127,
+          "w": 749,
+          "h": 1645,
+          "r": 64,
+          "wrapCase": true
+        },
+        "oppo_findx9ultra_canyon_dual": {
+          "file": "oppo_findx9ultra_canyon_dual.png",
+          "x": 908,
+          "y": 127,
+          "w": 749,
+          "h": 1645,
+          "r": 64,
+          "wrapCase": true
         }
       }
     },
     "realme_gt8": {
       "name": "真我 GT8",
       "zip": "realme_gt8.zip",
-      "size": 2475719,
-      "sha256": "ba4d92da541d04353a4b347c464208826fa27a3638d5e63bc1f5abe72126c63a",
+      "size": 5918871,
+      "sha256": "aaf80cb8ac828704e87d2a11dae3c4c2372c2b1e4a46766e9232afc9e69ddfdf",
       "colors": {
         "realme_gt8_white": {
           "file": "realme_gt8_white.png",
@@ -824,14 +1175,41 @@
           "w": 1805,
           "h": 3925,
           "r": 220
+        },
+        "realme_gt8_white_dual": {
+          "file": "realme_gt8_white_dual.png",
+          "x": 883,
+          "y": 90,
+          "w": 789,
+          "h": 1717,
+          "r": 106,
+          "wrapCase": true
+        },
+        "realme_gt8_green_dual": {
+          "file": "realme_gt8_green_dual.png",
+          "x": 851,
+          "y": 90,
+          "w": 789,
+          "h": 1717,
+          "r": 106,
+          "wrapCase": true
+        },
+        "realme_gt8_navy_dual": {
+          "file": "realme_gt8_navy_dual.png",
+          "x": 851,
+          "y": 90,
+          "w": 789,
+          "h": 1717,
+          "r": 106,
+          "wrapCase": true
         }
       }
     },
     "realme_gt8pro": {
       "name": "真我 GT8 Pro",
       "zip": "realme_gt8pro.zip",
-      "size": 5170713,
-      "sha256": "352165de6c1908b41374d3f26ce68d1409cdd008b800cd24df4d7ae5edd6f8ac",
+      "size": 6504656,
+      "sha256": "8b58bc13e41ce74266a246b8a3ed6821169a59a7266fdb82003bb16751dc6896",
       "colors": {
         "realme_gt8pro_white": {
           "file": "realme_gt8pro_white.png",
@@ -864,14 +1242,50 @@
           "w": 1802,
           "h": 3914,
           "r": 208
+        },
+        "realme_gt8pro_blue_dual": {
+          "file": "realme_gt8pro_blue_dual.png",
+          "x": 483,
+          "y": 50,
+          "w": 450,
+          "h": 978,
+          "r": 58,
+          "wrapCase": true
+        },
+        "realme_gt8pro_white_dual": {
+          "file": "realme_gt8pro_white_dual.png",
+          "x": 483,
+          "y": 50,
+          "w": 450,
+          "h": 978,
+          "r": 58,
+          "wrapCase": true
+        },
+        "realme_gt8pro_green_dual": {
+          "file": "realme_gt8pro_green_dual.png",
+          "x": 483,
+          "y": 50,
+          "w": 450,
+          "h": 978,
+          "r": 58,
+          "wrapCase": true
+        },
+        "realme_gt8pro_amg_dual": {
+          "file": "realme_gt8pro_amg_dual.png",
+          "x": 483,
+          "y": 50,
+          "w": 450,
+          "h": 978,
+          "r": 58,
+          "wrapCase": true
         }
       }
     },
     "samsung_s24u": {
       "name": "三星 Galaxy S24 Ultra",
       "zip": "samsung_s24u.zip",
-      "size": 8440259,
-      "sha256": "29faaa3c834027b50b4d7209e48580a018816b8685bb4642b2cfc8560d16785d",
+      "size": 18202514,
+      "sha256": "c41f061974475c1326e3ebccaeb3614150f740be6b4dd09e839086d1abbc9f0d",
       "colors": {
         "samsung_s24u_tiling": {
           "file": "samsung_s24u_tiling.png",
@@ -928,14 +1342,77 @@
           "w": 1804,
           "h": 3908,
           "r": 8
+        },
+        "samsung_s24u_tiling_dual": {
+          "file": "samsung_s24u_tiling_dual.png",
+          "x": 1026,
+          "y": 155,
+          "w": 780,
+          "h": 1691,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_tichuan_dual": {
+          "file": "samsung_s24u_tichuan_dual.png",
+          "x": 1056,
+          "y": 155,
+          "w": 780,
+          "h": 1691,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_timu_dual": {
+          "file": "samsung_s24u_timu_dual.png",
+          "x": 1049,
+          "y": 154,
+          "w": 780,
+          "h": 1692,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_tihui_dual": {
+          "file": "samsung_s24u_tihui_dual.png",
+          "x": 1055,
+          "y": 154,
+          "w": 781,
+          "h": 1692,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_tiyu_dual": {
+          "file": "samsung_s24u_tiyu_dual.png",
+          "x": 1055,
+          "y": 154,
+          "w": 781,
+          "h": 1692,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_tixia_dual": {
+          "file": "samsung_s24u_tixia_dual.png",
+          "x": 1056,
+          "y": 155,
+          "w": 780,
+          "h": 1691,
+          "r": 4,
+          "wrapCase": true
+        },
+        "samsung_s24u_tihei_dual": {
+          "file": "samsung_s24u_tihei_dual.png",
+          "x": 1055,
+          "y": 154,
+          "w": 781,
+          "h": 1692,
+          "r": 4,
+          "wrapCase": true
         }
       }
     },
     "samsung_s25u": {
       "name": "三星 Galaxy S25 Ultra",
       "zip": "samsung_s25u.zip",
-      "size": 5287759,
-      "sha256": "373e8d5d30477c734f48a99ea75c48cd18e37c40baad614b1e36456455b6dfb8",
+      "size": 15880517,
+      "sha256": "d98836525c3db8028fee0fa0952103b16877b33fa3fc38b2a5a9828eca216109",
       "colors": {
         "samsung_s25u_timo": {
           "file": "samsung_s25u_timo.png",
@@ -992,14 +1469,77 @@
           "w": 1805,
           "h": 3897,
           "r": 60
+        },
+        "samsung_s25u_timo_dual": {
+          "file": "samsung_s25u_timo_dual.png",
+          "x": 1026,
+          "y": 145,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tiying_dual": {
+          "file": "samsung_s25u_tiying_dual.png",
+          "x": 1051,
+          "y": 144,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tirou_dual": {
+          "file": "samsung_s25u_tirou_dual.png",
+          "x": 1056,
+          "y": 144,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tifei_dual": {
+          "file": "samsung_s25u_tifei_dual.png",
+          "x": 1026,
+          "y": 145,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tihuibyin_dual": {
+          "file": "samsung_s25u_tihuibyin_dual.png",
+          "x": 1044,
+          "y": 144,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tiyin_dual": {
+          "file": "samsung_s25u_tiyin_dual.png",
+          "x": 1056,
+          "y": 145,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
+        },
+        "samsung_s25u_tiwu_dual": {
+          "file": "samsung_s25u_tiwu_dual.png",
+          "x": 1056,
+          "y": 145,
+          "w": 792,
+          "h": 1711,
+          "r": 30,
+          "wrapCase": true
         }
       }
     },
     "samsung_s26u": {
       "name": "三星 Galaxy S26 Ultra",
       "zip": "samsung_s26u.zip",
-      "size": 4686269,
-      "sha256": "f608d84b1e65114d841d4b733a3cc435b9cdeb115e688009237a9021f88dda1a",
+      "size": 13064253,
+      "sha256": "f9f56442db62446b3f17949f44fdf73ef2697007698cbbc121809dc6243400e7",
       "colors": {
         "samsung_s26u_xingmu": {
           "file": "samsung_s26u_xingmu.png",
@@ -1048,14 +1588,68 @@
           "w": 1804,
           "h": 3910,
           "r": 107
+        },
+        "samsung_s26u_xingmu_dual": {
+          "file": "samsung_s26u_xingmu_dual.png",
+          "x": 1046,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
+        },
+        "samsung_s26u_xingyao_dual": {
+          "file": "samsung_s26u_xingyao_dual.png",
+          "x": 1058,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
+        },
+        "samsung_s26u_xingyue_dual": {
+          "file": "samsung_s26u_xingyue_dual.png",
+          "x": 1058,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
+        },
+        "samsung_s26u_xingcheng_dual": {
+          "file": "samsung_s26u_xingcheng_dual.png",
+          "x": 1058,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
+        },
+        "samsung_s26u_xinggui_dual": {
+          "file": "samsung_s26u_xinggui_dual.png",
+          "x": 1060,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
+        },
+        "samsung_s26u_xingshuang_dual": {
+          "file": "samsung_s26u_xingshuang_dual.png",
+          "x": 1058,
+          "y": 146,
+          "w": 788,
+          "h": 1708,
+          "r": 54,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox100": {
       "name": "vivo X100",
       "zip": "vivo_vivox100.zip",
-      "size": 4354207,
-      "sha256": "0305a1ac813791f701a513ea4aaddb774fd7da3bf563af37f13d67bcd48b6373",
+      "size": 13095385,
+      "sha256": "82b979a2120bcf44e1ed60a32ad1b63e912d3b33645fd40e63a5231753ee80c7",
       "colors": {
         "vivo_vivox100_v1": {
           "file": "vivo_vivox100_v1.png",
@@ -1088,14 +1682,50 @@
           "w": 1838,
           "h": 4085,
           "r": 94
+        },
+        "vivo_vivox100_v0_dual": {
+          "file": "vivo_vivox100_v0_dual.png",
+          "x": 1676,
+          "y": 218,
+          "w": 1404,
+          "h": 3160,
+          "r": 82,
+          "wrapCase": true
+        },
+        "vivo_vivox100_v1_dual": {
+          "file": "vivo_vivox100_v1_dual.png",
+          "x": 1674,
+          "y": 218,
+          "w": 1406,
+          "h": 3160,
+          "r": 84,
+          "wrapCase": true
+        },
+        "vivo_vivox100_v2_dual": {
+          "file": "vivo_vivox100_v2_dual.png",
+          "x": 1676,
+          "y": 218,
+          "w": 1404,
+          "h": 3160,
+          "r": 82,
+          "wrapCase": true
+        },
+        "vivo_vivox100_v3_dual": {
+          "file": "vivo_vivox100_v3_dual.png",
+          "x": 1674,
+          "y": 218,
+          "w": 1404,
+          "h": 3160,
+          "r": 82,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox200promini": {
       "name": "vivo X200 Pro mini",
       "zip": "vivo_vivox200promini.zip",
-      "size": 4605498,
-      "sha256": "eced462c909c6a3dbba0c67ebf402809602ec35dd9e2671ac5dc04a7a435e37f",
+      "size": 7184854,
+      "sha256": "fbb84c5e60330c248edaf9bad5e4e47c6543b2b6691fe7b2fb504d41f75ba02c",
       "colors": {
         "vivo_vivox200promini_v6": {
           "file": "vivo_vivox200promini_v6.png",
@@ -1136,14 +1766,59 @@
           "w": 1805,
           "h": 3907,
           "r": 198
+        },
+        "vivo_vivox200promini_v4_dual": {
+          "file": "vivo_vivox200promini_v4_dual.png",
+          "x": 834,
+          "y": 104,
+          "w": 732,
+          "h": 1588,
+          "r": 88,
+          "wrapCase": true
+        },
+        "vivo_vivox200promini_v5_dual": {
+          "file": "vivo_vivox200promini_v5_dual.png",
+          "x": 833,
+          "y": 104,
+          "w": 732,
+          "h": 1586,
+          "r": 88,
+          "wrapCase": true
+        },
+        "vivo_vivox200promini_v6_dual": {
+          "file": "vivo_vivox200promini_v6_dual.png",
+          "x": 833,
+          "y": 103,
+          "w": 732,
+          "h": 1588,
+          "r": 88,
+          "wrapCase": true
+        },
+        "vivo_vivox200promini_v7_dual": {
+          "file": "vivo_vivox200promini_v7_dual.png",
+          "x": 832,
+          "y": 104,
+          "w": 732,
+          "h": 1586,
+          "r": 88,
+          "wrapCase": true
+        },
+        "vivo_vivox200promini_v8_dual": {
+          "file": "vivo_vivox200promini_v8_dual.png",
+          "x": 834,
+          "y": 104,
+          "w": 732,
+          "h": 1588,
+          "r": 88,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox300": {
       "name": "vivo X300",
       "zip": "vivo_vivox300.zip",
-      "size": 4890341,
-      "sha256": "7f0b79e3c96a2d78affc681af250646d1a18149a00fb401fc6dc684975d2a190",
+      "size": 7887758,
+      "sha256": "81a96e0f16c503007ca22435f9d57eaa66630d627cd4251a2b892389058fedfe",
       "colors": {
         "vivo_vivox300_v10": {
           "file": "vivo_vivox300_v10.png",
@@ -1184,14 +1859,59 @@
           "w": 1805,
           "h": 3903,
           "r": 191
+        },
+        "vivo_vivox300_v9_dual": {
+          "file": "vivo_vivox300_v9_dual.png",
+          "x": 841,
+          "y": 106,
+          "w": 734,
+          "h": 1588,
+          "r": 86,
+          "wrapCase": true
+        },
+        "vivo_vivox300_v10_dual": {
+          "file": "vivo_vivox300_v10_dual.png",
+          "x": 843,
+          "y": 107,
+          "w": 732,
+          "h": 1586,
+          "r": 86,
+          "wrapCase": true
+        },
+        "vivo_vivox300_v11_dual": {
+          "file": "vivo_vivox300_v11_dual.png",
+          "x": 843,
+          "y": 107,
+          "w": 732,
+          "h": 1586,
+          "r": 86,
+          "wrapCase": true
+        },
+        "vivo_vivox300_v12_dual": {
+          "file": "vivo_vivox300_v12_dual.png",
+          "x": 843,
+          "y": 107,
+          "w": 732,
+          "h": 1586,
+          "r": 86,
+          "wrapCase": true
+        },
+        "vivo_vivox300_v13_dual": {
+          "file": "vivo_vivox300_v13_dual.png",
+          "x": 843,
+          "y": 113,
+          "w": 732,
+          "h": 1586,
+          "r": 86,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox300pro": {
       "name": "vivo X300 Pro",
       "zip": "vivo_vivox300pro.zip",
-      "size": 3971041,
-      "sha256": "6d36711d2f8517a0a1c2911b2f07bea8f04f045a3a396bf28079edc82abf7acd",
+      "size": 7230600,
+      "sha256": "5b8e4ba6999e0396df290a6d882cd5f723bba7d28d763b59b0fd1ba0d6507737",
       "colors": {
         "vivo_vivox300pro_v15": {
           "file": "vivo_vivox300pro_v15.png",
@@ -1224,14 +1944,50 @@
           "w": 1805,
           "h": 3908,
           "r": 191
+        },
+        "vivo_vivox300pro_v14_dual": {
+          "file": "vivo_vivox300pro_v14_dual.png",
+          "x": 1038,
+          "y": 206,
+          "w": 788,
+          "h": 1748,
+          "r": 98,
+          "wrapCase": true
+        },
+        "vivo_vivox300pro_v15_dual": {
+          "file": "vivo_vivox300pro_v15_dual.png",
+          "x": 1038,
+          "y": 206,
+          "w": 788,
+          "h": 1748,
+          "r": 98,
+          "wrapCase": true
+        },
+        "vivo_vivox300pro_v16_dual": {
+          "file": "vivo_vivox300pro_v16_dual.png",
+          "x": 1038,
+          "y": 206,
+          "w": 788,
+          "h": 1748,
+          "r": 98,
+          "wrapCase": true
+        },
+        "vivo_vivox300pro_v17_dual": {
+          "file": "vivo_vivox300pro_v17_dual.png",
+          "x": 1038,
+          "y": 206,
+          "w": 788,
+          "h": 1748,
+          "r": 98,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox300ultra": {
       "name": "vivo X300 Ultra",
       "zip": "vivo_vivox300ultra.zip",
-      "size": 3228442,
-      "sha256": "9a537f344bbe7cefab30e924f9da114c78c6b8933c84379b19caec5df3de664c",
+      "size": 4749567,
+      "sha256": "430783774358f47775ff5e7956d95fce4198f4805e05ec9ecf338ff0c36d9c2d",
       "colors": {
         "vivo_vivox300ultra_v19": {
           "file": "vivo_vivox300ultra_v19.png",
@@ -1256,14 +2012,41 @@
           "w": 1804,
           "h": 3963,
           "r": 133
+        },
+        "vivo_vivox300ultra_v18_dual": {
+          "file": "vivo_vivox300ultra_v18_dual.png",
+          "x": 855,
+          "y": 108,
+          "w": 720,
+          "h": 1582,
+          "r": 60,
+          "wrapCase": true
+        },
+        "vivo_vivox300ultra_v19_dual": {
+          "file": "vivo_vivox300ultra_v19_dual.png",
+          "x": 855,
+          "y": 108,
+          "w": 720,
+          "h": 1582,
+          "r": 60,
+          "wrapCase": true
+        },
+        "vivo_vivox300ultra_v20_dual": {
+          "file": "vivo_vivox300ultra_v20_dual.png",
+          "x": 855,
+          "y": 108,
+          "w": 720,
+          "h": 1582,
+          "r": 60,
+          "wrapCase": true
         }
       }
     },
     "vivo_vivox500": {
       "name": "vivo X500",
       "zip": "vivo_vivox500.zip",
-      "size": 3736167,
-      "sha256": "6faad98a3b8ecf471eaf1d6aac0da574e0f8f3a12dfec43dd7ff4a3b40791860",
+      "size": 6330106,
+      "sha256": "cb696a83333ea76f2987a5dcd1477c36a1bb9269e0424c95a31e5bc8cf6008f9",
       "colors": {
         "vivo_vivox500_v24": {
           "file": "vivo_vivox500_v24.png",
@@ -1296,6 +2079,42 @@
           "w": 1804,
           "h": 3920,
           "r": 274
+        },
+        "vivo_vivox500_v21_dual": {
+          "file": "vivo_vivox500_v21_dual.png",
+          "x": 787,
+          "y": 92,
+          "w": 697,
+          "h": 1517,
+          "r": 98,
+          "wrapCase": true
+        },
+        "vivo_vivox500_v22_dual": {
+          "file": "vivo_vivox500_v22_dual.png",
+          "x": 787,
+          "y": 92,
+          "w": 697,
+          "h": 1517,
+          "r": 102,
+          "wrapCase": true
+        },
+        "vivo_vivox500_v23_dual": {
+          "file": "vivo_vivox500_v23_dual.png",
+          "x": 787,
+          "y": 92,
+          "w": 697,
+          "h": 1517,
+          "r": 102,
+          "wrapCase": true
+        },
+        "vivo_vivox500_v24_dual": {
+          "file": "vivo_vivox500_v24_dual.png",
+          "x": 787,
+          "y": 92,
+          "w": 697,
+          "h": 1517,
+          "r": 102,
+          "wrapCase": true
         }
       }
     },
@@ -1470,8 +2289,8 @@
     "xiaomi_15pro": {
       "name": "小米 15 Pro",
       "zip": "xiaomi_15pro.zip",
-      "size": 1159678,
-      "sha256": "897c7b9212c0a80fd6249b0a8c8086a5c8b897b8e439fa71727b3ebe80ecf214",
+      "size": 3530503,
+      "sha256": "459856bc68a2eb38e5d7ba065e52109bc54c566ea444c7660993d593f515b2d8",
       "colors": {
         "xiaomi_15pro_c1": {
           "file": "xiaomi_15pro_c1.png",
@@ -1504,14 +2323,50 @@
           "w": 930,
           "h": 2066,
           "r": 72
+        },
+        "xiaomi_15pro_c1_dual": {
+          "file": "xiaomi_15pro_c1_dual.png",
+          "x": 748,
+          "y": 103,
+          "w": 656,
+          "h": 1458,
+          "r": 63,
+          "wrapCase": true
+        },
+        "xiaomi_15pro_c2_dual": {
+          "file": "xiaomi_15pro_c2_dual.png",
+          "x": 742,
+          "y": 97,
+          "w": 656,
+          "h": 1458,
+          "r": 63,
+          "wrapCase": true
+        },
+        "xiaomi_15pro_c3_dual": {
+          "file": "xiaomi_15pro_c3_dual.png",
+          "x": 751,
+          "y": 106,
+          "w": 656,
+          "h": 1458,
+          "r": 63,
+          "wrapCase": true
+        },
+        "xiaomi_15pro_c4_dual": {
+          "file": "xiaomi_15pro_c4_dual.png",
+          "x": 741,
+          "y": 96,
+          "w": 656,
+          "h": 1458,
+          "r": 63,
+          "wrapCase": true
         }
       }
     },
     "xiaomi_15ultra": {
       "name": "小米 15 Ultra",
       "zip": "xiaomi_15ultra.zip",
-      "size": 299805,
-      "sha256": "28bc715be91134552c4a2f10347c384489672cdefdbf9cb30d188f307e0452e2",
+      "size": 1209356,
+      "sha256": "29d1e0547a84b157db782200508d53534c26906f978b8fc6321e1ce7be01ffc2",
       "colors": {
         "xiaomi_15ultra_c1": {
           "file": "xiaomi_15ultra_c1.png",
@@ -1520,14 +2375,23 @@
           "w": 934,
           "h": 2062,
           "r": 79
+        },
+        "xiaomi_15ultra_c1_dual": {
+          "file": "xiaomi_15ultra_c1_dual.png",
+          "x": 758,
+          "y": 172,
+          "w": 567,
+          "h": 1253,
+          "r": 55,
+          "wrapCase": true
         }
       }
     },
     "xiaomi_17ultra": {
       "name": "小米 17 Ultra 徕卡版",
       "zip": "xiaomi_17ultra.zip",
-      "size": 909375,
-      "sha256": "8461675aff69d6bdf0b466766eeec0bf1b21a97032a7670cd6cc23b6f4aa3cf1",
+      "size": 3214716,
+      "sha256": "6ef61a3cecbb93e256464010fcadee4b018cf2631372f2b12706ea45af6d3cf8",
       "colors": {
         "xiaomi_17ultra_c1": {
           "file": "xiaomi_17ultra_c1.png",
@@ -1552,6 +2416,33 @@
           "w": 697,
           "h": 1527,
           "r": 82
+        },
+        "xiaomi_17ultra_c1_dual": {
+          "file": "xiaomi_17ultra_c1_dual.png",
+          "x": 629,
+          "y": 149,
+          "w": 550,
+          "h": 1201,
+          "r": 78,
+          "wrapCase": true
+        },
+        "xiaomi_17ultra_c2_dual": {
+          "file": "xiaomi_17ultra_c2_dual.png",
+          "x": 627,
+          "y": 147,
+          "w": 553,
+          "h": 1206,
+          "r": 78,
+          "wrapCase": true
+        },
+        "xiaomi_17ultra_c3_dual": {
+          "file": "xiaomi_17ultra_c3_dual.png",
+          "x": 630,
+          "y": 152,
+          "w": 547,
+          "h": 1199,
+          "r": 76,
+          "wrapCase": true
         }
       }
     },
@@ -1596,6 +2487,130 @@
           "h": 544,
           "r": 42,
           "r2": 42
+        }
+      }
+    },
+    "vivo_vivox500promax": {
+      "name": "vivo X500 Pro Max",
+      "zip": "vivo_vivox500promax.zip",
+      "size": 8905682,
+      "sha256": "9019362cbe25184d5c66e5cda7d8dc8d993420266d1f74a736011065a3b221d8",
+      "colors": {
+        "vivo_vivox500promax_c1_front": {
+          "file": "vivo_vivox500promax_c1_front.png",
+          "x": 193,
+          "y": 158,
+          "w": 1404,
+          "h": 3084,
+          "r": 160,
+          "wrapCase": false
+        },
+        "vivo_vivox500promax_c1": {
+          "file": "vivo_vivox500promax_c1.png",
+          "x": 1409,
+          "y": 158,
+          "w": 1448,
+          "h": 3184,
+          "r": 162,
+          "wrapCase": true
+        },
+        "vivo_vivox500promax_c2_front": {
+          "file": "vivo_vivox500promax_c2_front.png",
+          "x": 193,
+          "y": 158,
+          "w": 1404,
+          "h": 3084,
+          "r": 162,
+          "wrapCase": false
+        },
+        "vivo_vivox500promax_c2": {
+          "file": "vivo_vivox500promax_c2.png",
+          "x": 1409,
+          "y": 158,
+          "w": 1448,
+          "h": 3184,
+          "r": 168,
+          "wrapCase": true
+        },
+        "vivo_vivox500promax_c3_front": {
+          "file": "vivo_vivox500promax_c3_front.png",
+          "x": 193,
+          "y": 158,
+          "w": 1404,
+          "h": 3084,
+          "r": 160,
+          "wrapCase": false
+        },
+        "vivo_vivox500promax_c3": {
+          "file": "vivo_vivox500promax_c3.png",
+          "x": 1409,
+          "y": 158,
+          "w": 1448,
+          "h": 3184,
+          "r": 168,
+          "wrapCase": true
+        },
+        "vivo_vivox500promax_c4_front": {
+          "file": "vivo_vivox500promax_c4_front.png",
+          "x": 193,
+          "y": 158,
+          "w": 1404,
+          "h": 3084,
+          "r": 168,
+          "wrapCase": false
+        },
+        "vivo_vivox500promax_c4": {
+          "file": "vivo_vivox500promax_c4.png",
+          "x": 1409,
+          "y": 158,
+          "w": 1448,
+          "h": 3184,
+          "r": 174,
+          "wrapCase": true
+        }
+      }
+    },
+    "xiaomi_17base": {
+      "name": "小米 17",
+      "zip": "xiaomi_17base.zip",
+      "size": 1440990,
+      "sha256": "047872f7c16eac058de7d1d94e9d689736951eff9f135390c0a8db06978fa34b",
+      "colors": {
+        "xiaomi_17base_c1": {
+          "file": "xiaomi_17base_c1.png",
+          "x": 627,
+          "y": 69,
+          "w": 580,
+          "h": 1262,
+          "r": 88,
+          "wrapCase": true
+        },
+        "xiaomi_17base_c2": {
+          "file": "xiaomi_17base_c2.png",
+          "x": 627,
+          "y": 70,
+          "w": 580,
+          "h": 1260,
+          "r": 88,
+          "wrapCase": true
+        },
+        "xiaomi_17base_c3": {
+          "file": "xiaomi_17base_c3.png",
+          "x": 627,
+          "y": 70,
+          "w": 580,
+          "h": 1260,
+          "r": 88,
+          "wrapCase": true
+        },
+        "xiaomi_17base_c4": {
+          "file": "xiaomi_17base_c4.png",
+          "x": 626,
+          "y": 70,
+          "w": 581,
+          "h": 1260,
+          "r": 88,
+          "wrapCase": true
         }
       }
     }

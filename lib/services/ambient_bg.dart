@@ -30,6 +30,28 @@ class _AmbientParams {
 class AmbientBackground {
   static const String baseHex = 'F6F7FA';
 
+  /// 环境背景复用判定：生成结果只取决于「素材来源 + 画布宽高比 + 模糊度」，
+  /// 输出分辨率长边固定 640，与画布实际像素尺寸无关。
+  /// 因此设计壳移动/缩放（画布宽高同时变大变小、比例不变）时可直接复用已生成背景，不重算。
+  /// 宽高比比较留 1% 容差，避免画布尺寸取整抖动造成误判。
+  static bool isSameScene({
+    required String? prevSource,
+    required int prevW,
+    required int prevH,
+    required double prevBlur,
+    required String? sourcePath,
+    required int canvasW,
+    required int canvasH,
+    required double blurValue,
+  }) {
+    if (prevSource != sourcePath) return false;
+    if ((prevBlur - blurValue).abs() >= 0.01) return false;
+    if (prevW <= 0 || prevH <= 0 || canvasW <= 0 || canvasH <= 0) return false;
+    final a = prevW / prevH;
+    final b = canvasW / canvasH;
+    return ((a - b).abs() / a) <= 0.01;
+  }
+
   /// 生成（或复用缓存的）环境背景 PNG 文件，返回文件路径；失败返回 null
   static Future<String?> buildFile({
     required String sourcePath,

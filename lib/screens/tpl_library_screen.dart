@@ -81,6 +81,7 @@ const _kModels = <_Model>[
   _Model(brand: '小米', series: '数字系列', model: '18 Fold', displayName: '小米 18 Fold', templateId: 'builtin_xiaomi_18fold_c1'),
   _Model(brand: '小米', series: '数字系列', model: '17 Ultra 徕卡版', displayName: '小米 17 Ultra 徕卡版', templateId: 'builtin_xiaomi_17ultra_c1'),
   _Model(brand: '小米', series: '数字系列', model: '17 Pro', templateId: 'builtin_xiaomi17pro'),
+  _Model(brand: '小米', series: '数字系列', model: '17', displayName: '小米 17', templateId: 'builtin_xiaomi_17base_c1'),
   _Model(brand: '小米', series: '数字系列', model: '15 Ultra', displayName: '小米 15 Ultra', templateId: 'builtin_xiaomi_15ultra_c1'),
   _Model(brand: '小米', series: '数字系列', model: '15 Pro', displayName: '小米 15 Pro', templateId: 'builtin_xiaomi_15pro_c1'),
   _Model(brand: '小米', series: '数字系列', model: '14', templateId: 'builtin_xiaomi14'),
@@ -136,6 +137,7 @@ _Model(brand: 'iQOO', series: 'Neo 系列', model: 'iQOO Neo11', displayName: 'i
   // 三星（含内置模板）
 
   
+    _Model(brand: 'vivo', series: 'X 系列', model: 'vivo X500 Pro Max', displayName: 'vivo X500 Pro Max', templateId: 'builtin_vivo_vivox500promax_c1'),
     _Model(brand: 'vivo', series: 'X 系列', model: 'vivo X500', displayName: 'vivo X500', templateId: 'builtin_vivo_vivox500_v24'),
     _Model(brand: 'vivo', series: 'X 系列', model: 'vivo X300 Ultra', displayName: 'vivo X300 Ultra', templateId: 'builtin_vivo_vivox300ultra_v19'),
     _Model(brand: 'vivo', series: 'X 系列', model: 'vivo X300 Pro', displayName: 'vivo X300 Pro', templateId: 'builtin_vivo_vivox300pro_v15'),
@@ -1669,7 +1671,7 @@ class _ModelCard extends StatelessWidget {
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => _placeholder(),
           ),
-          // 颜色圆点（取色的实色）
+          // 颜色圆点（取色的实色；8 个配色时缩小避免超出缩略图）
           if (vs != null && vs.length > 1)
             Positioned(
               left: 0,
@@ -1680,9 +1682,10 @@ class _ModelCard extends StatelessWidget {
                 children: [
                   for (final c in vs)
                     Container(
-                      width: 9,
-                      height: 9,
-                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      width: vs.length > 5 ? 7 : 9,
+                      height: vs.length > 5 ? 7 : 9,
+                      margin: EdgeInsets.symmetric(
+                          horizontal: vs.length > 5 ? 1 : 1.5),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: Color(c.color),

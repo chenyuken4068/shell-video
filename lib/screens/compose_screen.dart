@@ -87,6 +87,8 @@ class _ComposeScreenState extends State<ComposeScreen>
 
   String? _videoPath;
   String? _imagePath;
+  /// 已选图片的像素宽高（卡片规格行展示用）
+  (int, int)? _imageDims;
   VideoInfo? _info;
   /// 视频首帧缩略图：实时预览里贴到屏幕区域（图片模式直接用 _imagePath）
   String? _thumbPath;
@@ -580,7 +582,8 @@ class _ComposeScreenState extends State<ComposeScreen>
       bgContentPath = cp;
       onAutoPickContentChanged();
     }
-    // 环境背景（取色 / 导入背景图开启模糊）：按画布比例与模糊度生成
+    // 环境背景（取色 / 导入背景图开启模糊）：按画布比例与模糊度生成；
+    // 设计壳移动/缩放只改画布像素尺寸，syncAmbientBackground 会复用已生成背景不重算
     if (_supportsBackground) {
       final (cw, ch, _, _) = _canvasFor(widget.template);
       syncAmbientBackground(
@@ -718,7 +721,7 @@ class _ComposeScreenState extends State<ComposeScreen>
                         alignment: Alignment.topCenter,
                         child: Padding(
                           padding: const EdgeInsets.only(top: 14),
-                          child: _buildBgPanel(),
+                          child: _buildBgCard(),
                         ),
                       ),
                     ),
@@ -1916,7 +1919,10 @@ class _ComposeScreenState extends State<ComposeScreen>
     final vs = kColorVariants[widget.template.id];
     if (vs == null || vs.length < 2) return;
     _colorVariants = vs;
-    _colorSelId = vs.first.templateId;
+    // 从模板库默认进入的是基准模板（如「晴天双」），不一定排在变体表第一项
+    _colorSelId = vs.any((v) => v.templateId == widget.template.id)
+        ? widget.template.id
+        : vs.first.templateId;
     _loadColorPaths();
   }
 
@@ -2022,7 +2028,7 @@ class _ComposeScreenState extends State<ComposeScreen>
     );
   }
 
-  /// 颜色卡内容（无外框）：标题 + 配色圆点
+  /// 颜色卡内容（无外框）：标题 + 配色圆点（每行 4 个，正/正反双色可排两行）
   Widget _buildColorInner() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2030,66 +2036,69 @@ class _ComposeScreenState extends State<ComposeScreen>
         const Text('颜色',
             style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            for (final v in _colorVariants)
-              Expanded(
-                child: GestureDetector(
-                  onTap: _composing ? null : () => _pickColor(v),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: v.templateId == _colorSelId
-                                ? AppColors.accent
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: Container(
+        for (var start = 0; start < _colorVariants.length; start += 4) ...[
+          if (start > 0) const SizedBox(height: 14),
+          Row(
+            children: [
+              for (final v in _colorVariants.skip(start).take(4))
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _composing ? null : () => _pickColor(v),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                _lighten(Color(v.color), .28),
-                                Color(v.color),
-                                _darken(Color(v.color), .18),
-                              ],
-                            ),
                             border: Border.all(
-                                color: Colors.white.withValues(alpha: .9),
-                                width: 1.5),
+                              color: v.templateId == _colorSelId
+                                  ? AppColors.accent
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  _lighten(Color(v.color), .28),
+                                  Color(v.color),
+                                  _darken(Color(v.color), .18),
+                                ],
+                              ),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: .9),
+                                  width: 1.5),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        v.name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: v.templateId == _colorSelId
-                              ? FontWeight.w800
-                              : FontWeight.w700,
-                          color: v.templateId == _colorSelId
-                              ? AppColors.accent
-                              : AppColors.textSub,
+                        const SizedBox(height: 7),
+                        Text(
+                          v.name,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: v.templateId == _colorSelId
+                                ? FontWeight.w800
+                                : FontWeight.w700,
+                            color: v.templateId == _colorSelId
+                                ? AppColors.accent
+                                : AppColors.textSub,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -2305,6 +2314,14 @@ class _ComposeScreenState extends State<ComposeScreen>
     );
   }
 
+  /// 背景卡（与颜色 / 方向比例 / 设计壳保持统一玻璃卡片外壳）
+  Widget _buildBgCard() {
+    return _glassCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: _buildBgPanel(),
+    );
+  }
+
   /// 透明模板：背景面板内容（色块 / 背景图 / 模糊 / 长截图镜像 / 变换滑杆）
   Widget _buildBgPanel() {
     return Column(
@@ -2448,29 +2465,300 @@ class _ComposeScreenState extends State<ComposeScreen>
         ),
       );
     }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+    final dims = _imageDims;
+    return _mediaSelectedCard(
+      video: false,
+      imagePath: _imagePath,
+      name: p.basename(_imagePath!),
+      meta: _mediaMetaRow(
+        tag: _longMode ? '长截图' : '图片',
+        dims: dims == null ? null : '${dims.$1}×${dims.$2}',
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.image_outlined, size: 20, color: AppColors.accent),
-          const SizedBox(width: 10),
-          Expanded(
+      onReplace: _composing ? null : _pickImage,
+    );
+  }
+
+  /// 已选素材卡：左侧 58×58 缩略图（视频取首帧，图片直接读本地图）
+  Widget _mediaThumb({
+    required bool video,
+    required bool live,
+    String? imagePath,
+    String? duration,
+  }) {
+    final thumbPath = video ? _thumbPath : imagePath;
+    final hasThumb = thumbPath != null &&
+        thumbPath.isNotEmpty &&
+        File(thumbPath).existsSync();
+    Widget fallback() => Center(
+          child: Icon(
+            video ? Icons.movie_outlined : Icons.image_outlined,
+            size: 24,
+            color: AppColors.textSub,
+          ),
+        );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 58,
+        height: 58,
+        decoration: BoxDecoration(
+          color: AppColors.fillSoft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider, width: 1.2),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasThumb)
+              Image.file(
+                File(thumbPath),
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => fallback(),
+              )
+            else
+              fallback(),
+            if (video)
+              Center(
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .92),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: Colors.black.withValues(alpha: .16), width: 1),
+                  ),
+                  child: Icon(Icons.play_arrow_rounded,
+                      size: 16, color: AppColors.text),
+                ),
+              ),
+            if (live)
+              Positioned(
+                left: 4,
+                top: 4,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    '实况',
+                    style: TextStyle(
+                      fontSize: 8,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            if (duration != null && duration.isNotEmpty)
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .72),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    duration,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 已选素材卡：规格行（标签 + 宽高，不再追加文件格式）
+  Widget _mediaMetaRow({
+    String? tag,
+    String? dims,
+    String? warn,
+    bool loading = false,
+  }) {
+    if (loading) {
+      return Text(
+        '正在读取视频信息…',
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSub,
+        ),
+      );
+    }
+    return Row(
+      children: [
+        if (tag != null && tag.isNotEmpty) _InfoTag(tag),
+        if (dims != null && dims.isNotEmpty) ...[
+          if (tag != null && tag.isNotEmpty) const SizedBox(width: 6),
+          Flexible(
             child: Text(
-              p.basename(_imagePath!),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              dims,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSub,
+              ),
             ),
           ),
-          TextButton(
-            onPressed: _composing ? null : _pickImage,
-            child: const Text('更换', style: TextStyle(fontSize: 12)),
+        ],
+        if (warn != null && warn.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(
+            warn,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.orange,
+            ),
           ),
+        ],
+      ],
+    );
+  }
+
+  /// 已选素材卡：纯文字胶囊按钮（更换 / 重新裁切，不带图标）
+  Widget _mediaPillButton({
+    required String label,
+    required VoidCallback? onTap,
+    bool accent = false,
+    double height = 30,
+  }) {
+    final enabled = onTap != null;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Opacity(
+        opacity: enabled ? 1 : .45,
+        child: Container(
+          height: height,
+          padding: EdgeInsets.symmetric(horizontal: height >= 30 ? 12 : 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: accent
+                ? AppColors.accent.withValues(alpha: .10)
+                : AppColors.fillSoft,
+            borderRadius: BorderRadius.circular(height / 2),
+            border: Border.all(
+              color: accent
+                  ? AppColors.accent.withValues(alpha: .42)
+                  : AppColors.divider,
+              width: 1.2,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: accent ? 10 : 11,
+              fontWeight: FontWeight.w800,
+              color: accent ? AppColors.accent : AppColors.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 已选视频 / 实况 / 图片统一卡片
+  Widget _mediaSelectedCard({
+    required bool video,
+    required String name,
+    required Widget meta,
+    required VoidCallback? onReplace,
+    String? imagePath,
+    String? duration,
+    bool live = false,
+    String? trimInfo,
+    VoidCallback? onRetrim,
+  }) {
+    return _glassCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _mediaThumb(
+                video: video,
+                live: live,
+                imagePath: imagePath,
+                duration: duration,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _mediaPillButton(label: '更换', onTap: onReplace),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    meta,
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (live && trimInfo != null) ...[
+            const SizedBox(height: 11),
+            Container(height: 1, color: AppColors.divider),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    trimInfo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSub,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _mediaPillButton(
+                  label: '重新裁切',
+                  accent: true,
+                  height: 26,
+                  onTap: onRetrim,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -2522,93 +2810,31 @@ class _ComposeScreenState extends State<ComposeScreen>
         ),
       );
     }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: glassCardGradient(),
-        border: Border.all(color: glassCardBorder(), width: 1.5),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.movie_outlined, size: 20, color: AppColors.accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  p.basename(_videoPath!),
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (_liveTrim != null) ...[
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '实况 ${_liveTrim!.startSec.toStringAsFixed(1)}s ~ '
-                          '${_liveTrim!.endSec.toStringAsFixed(1)}s · '
-                          '封面 ${_liveTrim!.coverSec.toStringAsFixed(1)}s',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: _composing ? null : _retrim,
-                        child: const Text(
-                          '重新裁切',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: AppColors.accent,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (_info != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      _InfoTag(_info!.resolutionLabel),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${_info!.width}×${_info!.height} · ${_info!.durationLabel}',
-                        style: TextStyle(fontSize: 10.5, color: AppColors.textSub),
-                      ),
-                      if (_info!.durationSeconds > 1800) ...[
-                        const SizedBox(width: 6),
-                        const Text(
-                          '超30分钟',
-                          style: TextStyle(fontSize: 10, color: Colors.orange, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
+    final liveTrim = _liveTrim;
+    final isLive = liveTrim != null;
+    final duration = isLive
+        ? '${math.max(0.0, liveTrim.endSec - liveTrim.startSec).toStringAsFixed(1)}s'
+        : _info?.durationLabel;
+    final trimInfo = liveTrim == null
+        ? null
+        : '实况片段 ${liveTrim.startSec.toStringAsFixed(1)}s ~ '
+            '${liveTrim.endSec.toStringAsFixed(1)}s · '
+            '封面 ${liveTrim.coverSec.toStringAsFixed(1)}s';
+    return _mediaSelectedCard(
+      video: true,
+      name: p.basename(_videoPath!),
+      meta: _info == null
+          ? _mediaMetaRow(loading: true)
+          : _mediaMetaRow(
+              tag: _info!.resolutionLabel,
+              dims: '${_info!.width}×${_info!.height}',
+              warn: _info!.durationSeconds > 1800 ? '超30分钟' : null,
             ),
-          ),
-          TextButton(
-            onPressed: _composing ? null : _pickVideo,
-            child: const Text('更换', style: TextStyle(fontSize: 12)),
-          ),
-        ],
-      ),
+      duration: duration,
+      live: isLive,
+      trimInfo: trimInfo,
+      onReplace: _composing ? null : _pickVideo,
+      onRetrim: _composing ? null : _retrim,
     );
   }
 
@@ -2956,13 +3182,16 @@ class _ComposeScreenState extends State<ComposeScreen>
   /// · 受覆盖约束夹边：图 ≥ 画布时不能拖出白边；图 < 画布时居中
   /// 背景层：纯色（含自动主色）/ 背景图 + 可选高斯模糊
   Widget _buildBg() {
-    // 环境背景（取色 / 背景图+模糊）：已烘焙模糊、光斑与 veil，直接 cover 铺满
+    // 环境背景（取色 / 背景图+模糊）：已烘焙模糊、光斑与 veil，直接 cover 铺满。
+    // 单独包 RepaintBoundary：揭示动效中手机壳移动/放大时背景层不跟着重绘重算
     if (_ambientReady) {
-      return Image.file(
-        File(ambientBgPath!),
-        key: const ValueKey('compose-bg'),
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
+      return RepaintBoundary(
+        child: Image.file(
+          File(ambientBgPath!),
+          key: const ValueKey('compose-bg'),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+        ),
       );
     }
     final img = _effectiveBgImagePath;
@@ -3126,21 +3355,23 @@ class _ComposeScreenState extends State<ComposeScreen>
       // 长截图素材自动切换「长截图」模式：
       // 图片模式下等比裁切只截中段、拉伸贴合会把整张长图压扁进屏幕孔；
       // 自动切到长截图模式后，两种画面合成设置都得到完整、不变形的带壳长图。
+      (int, int)? dims;
       var autoLong = false;
-      if (!_longMode) {
-        try {
-          final (iw, ih) = await imageSize(path);
+      try {
+        dims = await imageSize(path);
+        if (!_longMode) {
           autoLong = LongshotComposer.isLongShot(
-            iw,
-            ih,
+            dims.$1,
+            dims.$2,
             screenW: _portraitTemplate.screenW,
             screenH: _portraitTemplate.screenH,
           );
-        } catch (_) {/* 读不到尺寸按普通图片处理 */}
-      }
+        }
+      } catch (_) {/* 读不到尺寸按普通图片处理 */}
       if (!mounted) return;
       setState(() {
         _imagePath = path;
+        _imageDims = dims;
         _thumbPath = null;
         _done = false;
         _donePath = null;

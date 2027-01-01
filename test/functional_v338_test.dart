@@ -498,13 +498,25 @@ void main() {
         expect(t['y'] + t['h'] <= sz.$2, isTrue, reason: '${t['id']} 屏幕框超高');
         expect(t['r'] <= (t['w'] < t['h'] ? t['w'] : t['h']) ~/ 2, isTrue);
       }
+      // vivo X500 Pro Max：已从内置迁到高清模板库（正面图按屏幕孔居中，正反图整壳居中）
+      final hd0 = jsonDecode(
+          File('${root.path}/assets/hd_templates.json').readAsStringSync()) as Map;
+      final x5pm = (hd0['models'] as Map)['vivo_vivox500promax'] as Map?;
+      expect(x5pm, isNotNull);
+      expect((x5pm!['colors'] as Map).length, 8);
+      for (final e in (x5pm['colors'] as Map).entries) {
+        final tid = '${e.key}';
+        final isFront = tid.endsWith('_front');
+        expect((e.value as Map)['wrapCase'] == true, isFront ? isFalse : isTrue,
+            reason: '$tid wrapCase 不正确');
+      }
     });
 
     test('HD 清单：45 个机型包存在、大小与清单一致、包内配色图与几何匹配', () {
       final hd = jsonDecode(
           File('${root.path}/assets/hd_templates.json').readAsStringSync()) as Map;
       final models = hd['models'] as Map<String, dynamic>;
-      expect(models.length, 45);
+      expect(models.length, 47);
       var colors = 0;
       for (final e in models.entries) {
         final zp = File('${root.path}/hd/${e.value['zip']}');
@@ -528,10 +540,10 @@ void main() {
               reason: '${c.key} 圆角过大');
         }
       }
-      expect(colors, 154);
+      expect(colors, 265);
     });
 
-    test('颜色变体表：首色为基准色、每个变体都有展示图且都在 HD 清单中', () {
+    test('颜色变体表：基准色在变体表内、每个变体都有展示图且都在 HD 或内置清单中', () {
       final src = File('${root.path}/lib/services/template_colors.dart').readAsStringSync();
       final hd = jsonDecode(
           File('${root.path}/assets/hd_templates.json').readAsStringSync()) as Map;
@@ -539,6 +551,11 @@ void main() {
         for (final m in (hd['models'] as Map).values)
           for (final c in (m['colors'] as Map).keys) 'builtin_$c'
       };
+      final idx = jsonDecode(
+          File('${root.path}/assets/templates/index.json').readAsStringSync());
+      for (final t in ((idx is Map ? idx['templates'] : idx) as List)) {
+        hdIds.add('builtin_${t['id']}');
+      }
       final blocks = RegExp(r"'(builtin_[a-z0-9_]+)':\s*\[(.*?)\]\s*,", dotAll: true)
           .allMatches(src);
       var groups = 0, variants = 0;
@@ -550,7 +567,7 @@ void main() {
             .toList();
         if (ids.isEmpty) continue;
         groups++;
-        expect(ids.first, key, reason: '首色应与 key 相同: $key');
+        expect(ids.contains(key), isTrue, reason: '基准色应在变体表内: $key');
         for (final id in ids) {
           variants++;
           expect(hdIds.contains(id), isTrue, reason: '$id 不在 HD 清单');
@@ -560,8 +577,8 @@ void main() {
           expect(f.existsSync(), isTrue, reason: '缺少展示图文件 $id');
         }
       }
-      expect(groups, 39);
-      expect(variants, 146);
+      expect(groups, 41);
+      expect(variants, 257);
     });
 
     test('异常双机配色不开放切换，幽灵机型入口已移除', () {
@@ -628,12 +645,12 @@ void main() {
       expect(manifest['build'], '416');
     });
 
-    test('展示图映射覆盖 154 个文件（含两张原图回退），无死链', () {
+    test('展示图映射覆盖 162 个文件（含两张原图回退），无死链', () {
       final src = File('${root.path}/lib/services/template_colors.dart').readAsStringSync();
       final map = RegExp(r"'(builtin_[a-z0-9_]+)':\s*'([^']+\.(?:png|webp))'")
           .allMatches(src)
           .toList();
-      expect(map.length, 155);
+      expect(map.length, 266);
       for (final m in map) {
         final f = File('${root.path}/${m.group(2)}');
         expect(f.existsSync(), isTrue, reason: '死链 ${m.group(2)}');

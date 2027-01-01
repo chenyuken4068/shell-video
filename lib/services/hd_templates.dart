@@ -17,7 +17,8 @@ class HdColor {
   final String file;
   final int x, y, w, h, r;
   final int r2; // 右侧圆角（D 型屏），缺省 0 = 同 r
-  const HdColor(this.file, this.x, this.y, this.w, this.h, this.r, [this.r2 = 0]);
+  final bool wrapCase; // 正反双面图 = true（整壳居中）；false = 正面图（按屏幕孔居中）
+  const HdColor(this.file, this.x, this.y, this.w, this.h, this.r, [this.r2 = 0, this.wrapCase = false]);
 
   factory HdColor.fromJson(Map<String, dynamic> j) => HdColor(
         j['file'] as String,
@@ -27,6 +28,7 @@ class HdColor {
         (j['h'] as num).toInt(),
         (j['r'] as num).toInt(),
         (j['r2'] as num?)?.toInt() ?? 0,
+        j['wrapCase'] == true,
       );
 }
 
@@ -181,6 +183,7 @@ class HdTemplates {
       screenH: c.h,
       cornerR: c.r,
       cornerR2: c.r2,
+      wrapCase: c.wrapCase,
       builtIn: true,
       // 官方高清壳图屏幕区本身是透明挖孔，按透明模板合成（可叠加背景）
       isTransparent: true,

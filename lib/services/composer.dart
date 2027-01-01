@@ -601,9 +601,9 @@ class Composer {
       }
       AppLog.i('[放大模板] ${t.id} ${t.caseWidth}x${t.caseHeight} → ${w}x$h (x${k.toStringAsFixed(2)})');
     }
-    return ShellTemplate(
-      id: t.id,
-      name: t.name,
+    // 用 copyWith 保留 wrapCase / rotatedCcw 等全部字段：
+    // 之前手工 new ShellTemplate 漏了 wrapCase，正反并排模板放大后变成按屏幕孔居中
+    return t.copyWith(
       casePath: out.path,
       caseWidth: w,
       caseHeight: h,
@@ -613,9 +613,6 @@ class Composer {
       screenH: (t.screenH * k).round(),
       cornerR: (t.cornerR * k).round(),
       cornerR2: (t.cornerR2 * k).round(),
-      builtIn: t.builtIn,
-      isTransparent: t.isTransparent,
-      rotatedCcw: t.rotatedCcw,
     );
   }
 
@@ -929,10 +926,15 @@ class Composer {
 
     final String scaleQuality;
     if (asVideo) {
+      // 画布短边已由 videoTemplate 的 q 缩到目标（1080/720），这里只按长边封顶且不向上放大：
+      // 旧写法 -2:1920 会把方形/横屏/4:3 画布强行放大到 1920 长边（方形 1080→1920×1920，
+      // 多耗 3 倍多像素），既慢又糊，输出分辨率还对不上。
       scaleQuality = switch (quality) {
         Quality.original => 'trunc(iw/2)*2:trunc(ih/2)*2',
-        Quality.p1080 => '-2:1920',
-        Quality.p720 => '-2:1280',
+        Quality.p1080 =>
+          cw > ch ? 'min(iw\\,1920):-2' : '-2:min(ih\\,1920)',
+        Quality.p720 =>
+          cw > ch ? 'min(iw\\,1280):-2' : '-2:min(ih\\,1280)',
       };
     } else {
       // 静态图片：按「图片导出画质」长边封顶；原画质保持画布尺寸（不再被视频画质档位误缩）
@@ -995,8 +997,10 @@ class Composer {
       // 背景图盖在白色底上（图外露出白底兜底）
       filter
         ..write('color=c=white:s=${cw}x$ch:d=$duration[base];')
+        // 视频背景不透明：直接用 yuv420p 叠（与 RGBA 中转逐像素一致，实测省约 5% 滤镜耗时）；
+        // 静态图仍走 RGBA，保留透明 PNG 导出能力。
         ..write('[$bgIdx:v]scale=$fw:$fh:force_original_aspect_ratio=disable,'
-            '${bgBlur && bgBlurSigma > 0 ? 'gblur=sigma=${(bgBlurSigma * cw / 360.0).toStringAsFixed(1)},' : ''}setsar=1,format=rgba[bgv];')
+            '${bgBlur && bgBlurSigma > 0 ? 'gblur=sigma=${(bgBlurSigma * cw / 360.0).toStringAsFixed(1)},' : ''}setsar=1,format=${asVideo ? 'yuv420p' : 'rgba'}[bgv];')
         ..write('[base][bgv]overlay=$ox:$oy:format=auto[bg0];');
     } else {
       // alpha=0 → 透明画布（自制/透明模板导出真透明 PNG）

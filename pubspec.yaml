@@ -2,7 +2,7 @@ name: shell_video_app
 description: "手机壳视频合成工具 - 带壳视频/截图制作"
 publish_to: 'none'
 
-version: 3.3.16+416
+version: 3.3.16+418
 
 environment:
   sdk: ^3.13.3

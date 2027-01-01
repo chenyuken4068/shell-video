@@ -92,5 +92,64 @@ void main() {
       expect(blurRow.contains('Slider('), isFalse);
       expect(blurRow.contains("'模糊度'"), isFalse);
     });
+
+    test('设计壳移动/缩放只改画布像素尺寸、比例不变 → 复用已生成背景，不重算', () {
+      // 9:16 画布：壳放大/缩小导致画布像素尺寸从 1080×1920 变成 860×1530（取整误差内）
+      expect(
+        AmbientBackground.isSameScene(
+          prevSource: '/tmp/a.png',
+          prevW: 1080,
+          prevH: 1920,
+          prevBlur: 18,
+          sourcePath: '/tmp/a.png',
+          canvasW: 860,
+          canvasH: 1530,
+          blurValue: 18,
+        ),
+        isTrue,
+      );
+      // 横竖屏/画布比例真正变化 → 重算
+      expect(
+        AmbientBackground.isSameScene(
+          prevSource: '/tmp/a.png',
+          prevW: 1080,
+          prevH: 1920,
+          prevBlur: 18,
+          sourcePath: '/tmp/a.png',
+          canvasW: 1920,
+          canvasH: 1080,
+          blurValue: 18,
+        ),
+        isFalse,
+      );
+      // 换素材 → 重算
+      expect(
+        AmbientBackground.isSameScene(
+          prevSource: '/tmp/a.png',
+          prevW: 1080,
+          prevH: 1920,
+          prevBlur: 18,
+          sourcePath: '/tmp/b.png',
+          canvasW: 1080,
+          canvasH: 1920,
+          blurValue: 18,
+        ),
+        isFalse,
+      );
+      // 模糊度变化 → 重算
+      expect(
+        AmbientBackground.isSameScene(
+          prevSource: '/tmp/a.png',
+          prevW: 1080,
+          prevH: 1920,
+          prevBlur: 18,
+          sourcePath: '/tmp/a.png',
+          canvasW: 1080,
+          canvasH: 1920,
+          blurValue: 12,
+        ),
+        isFalse,
+      );
+    });
   });
 }
